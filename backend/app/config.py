@@ -10,7 +10,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
@@ -71,6 +71,20 @@ class Settings(BaseSettings):
     prompt_evidence_limit: int = 8  # evidence items shown to the LLM per call
     prompt_evidence_chars: int = 1200
     max_question_chars: int = 1000
+
+    @field_validator(
+        "embedding_api_key",
+        "embedding_base_url",
+        "llm_api_key",
+        "llm_base_url",
+        "llm_reasoning_effort",
+        mode="before",
+    )
+    @classmethod
+    def _empty_str_to_none(cls, v: object) -> object:
+        if isinstance(v, str) and not v.strip():
+            return None
+        return v
 
     @property
     def upload_dir(self) -> Path:

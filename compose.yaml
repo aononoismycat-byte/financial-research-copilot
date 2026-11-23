@@ -1,0 +1,72 @@
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: frc-backend
+    restart: unless-stopped
+    environment:
+      DATA_DIR: /app/data
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080,http://127.0.0.1:8080,http://localhost:5173}
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-60}
+
+      # LLM provider: extractive (default, no key required) | openai (OpenAI, Gemini, DeepSeek, Ollama)
+      LLM_PROVIDER: ${LLM_PROVIDER:-extractive}
+      LLM_MODEL: ${LLM_MODEL:-gpt-4o-mini}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_TEMPERATURE: ${LLM_TEMPERATURE:-0}
+      LLM_TIMEOUT_S: ${LLM_TIMEOUT_S:-120}
+      LLM_MAX_RETRIES: ${LLM_MAX_RETRIES:-1}
+      LLM_REASONING_EFFORT: ${LLM_REASONING_EFFORT:-}
+
+      # Embeddings: fastembed (local ONNX cached in /app/data/models) | openai | hash | none
+      EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-fastembed}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-BAAI/bge-small-en-v1.5}
+      EMBEDDING_API_KEY: ${EMBEDDING_API_KEY:-}
+      EMBEDDING_BASE_URL: ${EMBEDDING_BASE_URL:-}
+
+      # Agent budgets
+      AGENT_MAX_RETRY_ROUNDS: ${AGENT_MAX_RETRY_ROUNDS:-2}
+      AGENT_MAX_LLM_CALLS: ${AGENT_MAX_LLM_CALLS:-12}
+      AGENT_TIMEOUT_S: ${AGENT_TIMEOUT_S:-600}
+      RETRIEVAL_TOP_K: ${RETRIEVAL_TOP_K:-6}
+      PROMPT_EVIDENCE_LIMIT: ${PROMPT_EVIDENCE_LIMIT:-8}
+    volumes:
+      # Persists SQLite DB (copilot.sqlite3), uploaded PDFs, and fastembed ONNX cache.
+      - copilot_data:/app/data
+    ports:
+      - "${BACKEND_PORT:-8000}:8000"
+    extra_hosts:
+      # Allows reaching an optional host-installed Ollama server via http://host.docker.internal:11434/v1
+      # across Windows, macOS, and Linux.
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=4)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: frc-frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "${FRONTEND_PORT:-8080}:80"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:80/"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  copilot_data:
+    name: financial_research_copilot_data

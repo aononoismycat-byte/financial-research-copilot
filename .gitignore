@@ -10,6 +10,11 @@ venv/
 # Runtime data (uploaded PDFs, SQLite index, embedding model cache)
 backend/data/
 backend/data_*/
+eval/data/
+eval/data_*/
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
 
 # Secrets
 .env

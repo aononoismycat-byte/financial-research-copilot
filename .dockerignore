@@ -1,0 +1,9 @@
+.git/
+.venv/
+node_modules/
+backend/data/
+backend/data_*/
+samples/*.pdf
+.env
+.env.*
+!.env.example
