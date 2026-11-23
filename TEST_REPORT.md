@@ -11,17 +11,22 @@ This report **explicitly separates** deterministic / mock-LLM tests from real-PD
 
 | Layer | Type | Scope | Command | Result |
 |---|---|---|---|---|
-| Backend unit & integration | Deterministic + **Mock LLM** (`ScriptedChatModel`) + Real PDF | Calculators, consistency checks, PDF/chunking, hybrid retrieval, LangGraph nodes/routing, FastAPI endpoints & SSE | `cd backend && pytest -q` | **100 passed**, 2 skipped (`live_llm` opt-in) in 5.63 s |
-| Backend live-LLM pytest | **Real PDF + Real LLM** (`qwen3-8b-8k`, BM25) | Profit after tax YoY calculation & 2012 refusal | `RUN_LIVE_LLM=1 pytest -m live_llm -s -v` | **2 passed** (100 deselected) in 54.20 s |
+| Backend unit & integration | Deterministic + **Mock LLM** (`ScriptedChatModel`) + Real PDF | Calculators, consistency checks, PDF/chunking, hybrid retrieval, LangGraph nodes/routing, FastAPI endpoints & SSE, A/B/C baselines, eval metrics/reports, Docker/CI config validation | `cd backend && pytest -q -m "not live_llm"` | **114 passed**, 2 skipped (`live_llm` opt-in) |
+| Backend live-LLM pytest | **Real PDF + Real LLM** (`qwen3-8b-8k`, BM25) | Profit after tax YoY calculation & 2012 refusal | `RUN_LIVE_LLM=1 pytest -m live_llm -s -v` | **2 passed** (in 54.20 s; Phase 2 run) |
 | Backend 6-scenario E2E eval | **Real HTTP API + Real PDFs + Real `fastembed` + Real LLM** (`qwen3-8b-8k`) | All 6 acceptance scenarios (extraction, YoY calc, risks, refusal, conditional retry, two-bank comparison) | `python scripts/eval_scenarios.py` | **6 / 6 completed** (details in §4 & `docs/eval/real_model_results.md`) |
-| Backend static lint | Static analysis | Ruff (`E, F, W, I, B, UP`) | `cd backend && ruff check app tests scripts` | **0 errors** |
+| Phase 3 Dataset Verification | **Deterministic vs Real PDFs** | All 60 QA items, 137 verbatim PDF quotes, 15 Python-recomputed formulas, 10 refusal absence checks | `python eval/verify_dataset.py` | **60 / 60 passed, 0 errors** |
+| Phase 3 P2 Benchmark (Dry-Run) | **No-LLM Pipeline Dry-Run** (`extractive`, `dev` split n=12) | Validates A/B/C harness, schema, metrics & SVG chart generation (strictly tagged `dry_run_extractive`) | `python eval/run_benchmark.py --mode dry-run --split dev --out-prefix dry_run_dev` | **36 / 36 runs completed**, 0 errors (`eval/reports/dry_run_dev/`) |
+| Phase 3 P2 Benchmark (Live Dev) | **Real PDFs + Real `fastembed` + Real LLM** (`qwen3-8b-8k`, `dev` split n=12) | Controlled A vs B vs C comparison on development split (36 live LLM runs) | `python eval/run_benchmark.py --mode live --split dev --out-prefix live_qwen3_dev` | **36 / 36 completed**; Rule correctness A `66.7%` → B `91.7%` → C `100.0%` (`eval/reports/dev/`) |
+| Phase 3 P2 Benchmark (Live Held-Out Test) | **Real PDFs + Real `fastembed` + Real LLM** (`qwen3-8b-8k`, stratified `test` n=30) | Controlled A vs B vs C on 30 frozen held-out test items (6/category, 90 live LLM runs) + 36 optional LLM-judge runs | `python eval/run_benchmark.py --mode live --split test --limit 30 --out-prefix live_qwen3_test30` + `eval/judge.py` | **90 / 90 runs (0 errors/timeouts) + 36 / 36 judge runs** (details in §6 & `eval/reports/BENCHMARK_REPORT.md`) |
+| Backend static lint | Static analysis | Ruff (`E, F, W, I, B, UP`) across `backend/` and `eval/` | `cd backend && ruff check app tests scripts ../eval` | **0 errors** |
 | Frontend unit & component | Deterministic (Vitest + Testing Library) | SSE chunk parser, citation link formatting, `AnswerCard` grounded vs. rejected calculation states | `cd frontend && npm test` | **6 passed** (2 files) |
-| Frontend lint & prod build | Static analysis + TypeScript + Vite | `oxlint`, `tsc -b`, `vite build` | `cd frontend && npx oxlint && npm run build` | **0 warnings, 0 errors**; bundle built |
+| Frontend lint, typecheck & prod build | Static analysis + TypeScript + Vite | `oxlint`, `tsc -b`, `vite build` | `cd frontend && npx oxlint && npm run typecheck && npm run build` | **0 warnings, 0 errors**; bundle built |
 | Browser E2E (live app) | **Real UI + Real API + Real PDFs + Real LLM** | Upload rejection (HTTP 415), document selection, SSE live trace, calculation table, citation click-to-source & PDF page links | Browser session on `http://127.0.0.1:5173` | **Verified** (screenshots in `docs/screenshots/`) |
+| Docker / Compose Runtime | **Not executed locally** | Docker Engine is not installed on this Windows host; static config tests pass & `.github/workflows/ci.yml` runs full Ubuntu build/smoke/persistence checks | `docker compose up --build -d` (not run locally) | **Statically validated only** (see §7) |
 
 ---
 
-## 2. Backend Automated Test Breakdown (102 tests total)
+## 2. Backend Automated Test Breakdown (116 tests total: 114 default + 2 opt-in `live_llm`)
 
 | File | Tests | LLM Mode | What is verified |
 |---|---|---|---|
@@ -31,6 +36,9 @@ This report **explicitly separates** deterministic / mock-LLM tests from real-PD
 | `tests/test_retrieval_citations.py` | 9 | None (SQLite FTS5 + HashEmbedder) | Safe FTS5 query construction, page accuracy, document scoping, lexical-only & mismatched-embedding fallbacks, invalid `[E#]` removal, snippet alignment, unverified-number flagging. |
 | `tests/test_agent_graph.py` | 16 | **Mock** (`ScriptedChatModel`) + Extractive | Real compiled LangGraph structure & conditional edges, metric lookup (skips `calculate`), calculation path & input grounding, ungrounded calculation rejection, currency-conflict rejection, 1-round retry recovery, 2-round retry bound, missing-year hard override, empty-evidence refusal without LLM call, LLM failure rule fallback, invalid citation downgrade, LLM call budget enforcement, prompt-injection containment, comparison document coverage, no-LLM extractive mode. |
 | `tests/test_api.py` | 14 | Extractive + **Mock** (`ScriptedChatModel`) | `/api/health`, upload / list / get / file serving / delete, duplicate upload, 400 / 415 rejections, corrupt PDF marked `failed`, metadata `PATCH` + reindex, `/api/search`, request validation (422 / 404 / 409), E2E extractive `/api/agent/ask`, E2E mock-LLM SSE `/api/agent/stream`, SSE error propagation. |
+| `tests/test_baselines.py` | 7 | **Mock** (`ScriptedChatModel`) + Extractive | Phase 3 A (`naive_rag`) vs B (`rag_tools`) vs C (`full_agent`) isolation, single-round retrieval & no-calculator invariants for A, calculator grounding in B, token accounting extraction, shared citation post-processing. |
+| `tests/test_eval_suite.py` | 3 | None (pure Python) | Benchmark dataset schema & split balance (60 items, 12 dev / 48 test), deterministic metric & paired-comparison scoring, SVG chart and Markdown report regeneration. |
+| `tests/test_release_config.py` | 4 | None (static config) | Validates `compose.yaml`, `.github/workflows/ci.yml`, `backend/Dockerfile`, `frontend/Dockerfile`, `frontend/nginx.conf`, Linux dependency markers, and empty-string Docker Compose env var normalization in `Settings`. |
 | `tests/test_real_pdfs.py` | 4 | None (**Real PDFs**) | Parses real HSBC Strategic Report 2025 (38 pages) & Standard Chartered FY2025 press release (68 pages); verifies reconstructed HSBC p.16 income-statement rows (`29,907`, `23,131`, `68,274`); verifies verbatim citation snippets against source pages. |
 | `tests/test_live_llm.py` | 2 | **Real LLM** (opt-in `RUN_LIVE_LLM=1`) | End-to-end real-LLM + real HSBC PDF verification of Profit After Tax YoY (`-7.47%`, p.16) and 2012 net-profit refusal. |
 
@@ -81,11 +89,35 @@ Tested against `http://127.0.0.1:5173` proxying to FastAPI on `:8000`:
 
 ---
 
-## 6. Unverified Areas & Known Limitations
+## 6. Phase 3 Controlled RAG Benchmark Summary (`live_qwen3_test30`)
+
+Full reproducible tables, Wilson 95% confidence intervals, paired win/loss counts, SVG charts, and case-level error analysis live in [eval/reports/BENCHMARK_REPORT.md](eval/reports/BENCHMARK_REPORT.md) and [eval/reports/ANALYSIS.md](eval/reports/ANALYSIS.md). Raw per-question logs: `eval/results/live_qwen3_test30.jsonl` (90 live LLM runs), `eval/results/live_qwen3_test30_judge.jsonl` (36 judge runs), `eval/results/live_qwen3_dev.jsonl` (36 dev live runs), and `eval/results/dry_run_dev.jsonl` (36 extractive dry-run records).
+
+| Metric Group | Metric (`test` stratified n=30 / system) | A: Naive RAG | B: RAG + Tools | C: Full LangGraph Agent |
+|---|---|---:|---:|---:|
+| Exact | Calculation Answer Numeric Accuracy | 33.3% (2/6) | **100.0% (6/6)** | **100.0% (6/6)** |
+| Exact | Grounded Python Tool Calculation Accuracy | 0.0% (0/6) | **100.0% (6/6)** | **100.0% (6/6)** |
+| Exact | All Numeric Items Accuracy (FE + FC) | 66.7% (8/12) | **100.0% (12/12)** | **100.0% (12/12)** |
+| Exact | Correct Refusal Rate (`insufficient_evidence`) | 50.0% (3/6) | 66.7% (4/6) | **83.3% (5/6)** |
+| Exact | False Refusal Rate *(lower is better)* | **0.0% (0/24)** | 4.2% (1/24) | 20.8% (5/24) |
+| Exact | Citation Page Hit / Precision | 87.5% / 58.0% | 87.5% / 58.7% | **95.8% / 70.4%** |
+| Retrieval | Evidence Recall@K / Any-Page Hit | 89.6% / 91.7% | 89.6% / 91.7% | **95.8% / 100.0%** |
+| Rule-based | Overall Rule Correctness (95% CI) | 70.0% (52–83%) | 80.0% (63–90%) | **83.3% (66–93%)** |
+| LLM Judge (open-ended n=12) | Pass Rate / Mean Faithfulness (1–5) | 41.7% / 3.50 | 41.7% / 3.50 | 41.7% / 3.08 |
+| System | Median / Mean / P90 Latency (s) | **11.29 / 13.32 / 20.50** | 14.05 / 14.18 / 21.92 | 26.36 / 33.93 / 64.27 |
+| System | Mean LLM Calls / Mean Tokens | **1.00 / 3,105** | 1.30 / 4,256 | 4.77 / 11,847 |
+| System | Error / Timeout Rate | 0.0% / 0.0% | 0.0% / 0.0% | 0.0% / 0.0% |
+
+*Note on remaining held-out items:* `financial_qa_v1.jsonl` contains 48 held-out `test` items; 30 stratified items (6 per category) plus all 12 `dev` items (42 unique questions, 126 live LLM runs) were executed live within the local GPU budget. The remaining 18 test questions can be appended via `--resume`.
+
+---
+
+## 7. Unverified Areas & Known Limitations
 
 The following were **not** verified in this environment and are documented honestly:
 
-* **Hosted commercial LLM APIs (OpenAI, Gemini, DeepSeek):** No API keys were configured in the environment. The OpenAI-compatible `ChatOpenAI` code path (`LLM_PROVIDER=openai`) *was* verified end-to-end against Ollama's OpenAI-compatible `/v1/chat/completions` endpoint with tool calling, but cloud provider quirks (e.g. rate limits, strict JSON schema modes, billing errors) have not been tested against live cloud endpoints.
+* **Local Docker container build & runtime:** Docker Engine / Docker Desktop / Podman were not installed on the local Windows build host, so `docker compose up --build -d`, `docker compose ps`, and local volume persistence were **not** executed locally. Configuration integrity is verified by `tests/test_release_config.py`, and full Ubuntu container build, Nginx proxy, PDF upload/Q&A, and volume-persistence tests are automated in `.github/workflows/ci.yml` (`integration` job).
+* **Hosted commercial LLM APIs (OpenAI, Gemini, DeepSeek):** No API keys were configured in the environment. The OpenAI-compatible `ChatOpenAI` code path (`LLM_PROVIDER=openai`) *was* verified end-to-end against Ollama's OpenAI-compatible `/v1/chat/completions` endpoint with tool calling and `json_schema` structured fallback, but cloud provider quirks (e.g. rate limits, billing errors) have not been tested against live cloud endpoints.
 * **OpenAI remote embeddings (`EMBEDDING_PROVIDER=openai`):** Code path implemented, not called against a live remote API. Local `fastembed` (`BAAI/bge-small-en-v1.5`), `hash`, and `none` (BM25) were all verified.
 * **Scanned / image-only PDFs:** Intentionally rejected with an explicit error (OCR is out of scope; rejection is unit-tested).
 * **Complex multi-header / rotated tables:** `join_table_rows()` and `chunker.py`'s header-carry heuristic handle standard annual-report income statements and note tables well, but nested sub-headers (e.g. quartile × salary/benefits grids like p.233) can still confuse smaller LLMs when no nearby narrative percentage exists to trigger consistency checking.

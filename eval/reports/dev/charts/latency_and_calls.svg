@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="420" viewBox="0 0 860 420">
+<rect width="100%" height="100%" fill="#ffffff" rx="8"/>
+<style>text{font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;}</style>
+<text x="64" y="28" font-size="16" font-weight="700" fill="#0f172a">Latency Distribution &amp; Model Call Overhead (A vs B vs C)</text>
+<text x="64" y="46" font-size="11.5" fill="#64748b">Run type: live_llm · Model: qwen3-8b-8k · Split: dev (n=12) · Seconds (latency) and count (LLM calls)</text>
+<rect x="64" y="55" width="11" height="11" rx="2" fill="#94a3b8"/>
+<text x="80" y="64" font-size="11" fill="#334155">A: Naive RAG</text>
+<rect x="229" y="55" width="11" height="11" rx="2" fill="#3b82f6"/>
+<text x="245" y="64" font-size="11" fill="#334155">B: RAG + Tools</text>
+<rect x="394" y="55" width="11" height="11" rx="2" fill="#10b981"/>
+<text x="410" y="64" font-size="11" fill="#334155">C: Full LangGraph Agent</text>
+<line x1="64" y1="348.0" x2="836" y2="348.0" stroke="#e2e8f0" stroke-width="1"/>
+<text x="56" y="352.0" font-size="10.5" fill="#64748b" text-anchor="end">0</text>
+<line x1="64" y1="297.2" x2="836" y2="297.2" stroke="#e2e8f0" stroke-width="1"/>
+<text x="56" y="301.2" font-size="10.5" fill="#64748b" text-anchor="end">10</text>
+<line x1="64" y1="246.4" x2="836" y2="246.4" stroke="#e2e8f0" stroke-width="1"/>
+<text x="56" y="250.4" font-size="10.5" fill="#64748b" text-anchor="end">20</text>
+<line x1="64" y1="195.6" x2="836" y2="195.6" stroke="#e2e8f0" stroke-width="1"/>
+<text x="56" y="199.6" font-size="10.5" fill="#64748b" text-anchor="end">30</text>
+<line x1="64" y1="144.8" x2="836" y2="144.8" stroke="#e2e8f0" stroke-width="1"/>
+<text x="56" y="148.8" font-size="10.5" fill="#64748b" text-anchor="end">40</text>
+<line x1="64" y1="94.0" x2="836" y2="94.0" stroke="#e2e8f0" stroke-width="1"/>
+<text x="56" y="98.0" font-size="10.5" fill="#64748b" text-anchor="end">50</text>
+<rect x="105.5" y="298.4" width="34.0" height="49.6" rx="3" fill="#94a3b8"/>
+<text x="122.5" y="293.4" font-size="10" font-weight="600" fill="#1e293b" text-anchor="middle">9.8</text>
+<rect x="143.5" y="283.8" width="34.0" height="64.2" rx="3" fill="#3b82f6"/>
+<text x="160.5" y="278.8" font-size="10" font-weight="600" fill="#1e293b" text-anchor="middle">12.6</text>
+<rect x="181.5" y="194.4" width="34.0" height="153.6" rx="3" fill="#10b981"/>
+<text x="198.5" y="189.4" font-size="10" font-weight="600" fill="#1e293b" text-anchor="middle">30.2</text>
+<text x="160.5" y="366.0" font-size="11" fill="#334155" text-anchor="middle">Median Latency</text>
+<text x="160.5" y="380.0" font-size="11" fill="#334155" text-anchor="middle">(s)</text>
+<rect x="298.5" y="289.1" width="34.0" height="58.9" rx="3" fill="#94a3b8"/>
+<text x="315.5" y="284.1" font-size="10" font-weight="600" fill="#1e293b" text-anchor="middle">11.6</text>
+<rect x="336.5" y="282.5" width="34.0" height="65.5" rx="3" fill="#3b82f6"/>
+<text x="353.5" y="277.5" font-size="10" font-weight="600" fill="#1e293b" text-anchor="middle">12.9</text>
+<rect x="374.5" y="172.6" width="34.0" height="175.4" rx="3" fill="#10b981"/>
+<text x="391.5" y="167.6" font-size="10" font-weight="600" fill="#1e293b" text-anchor="middle">34.5</text>
+<text x="353.5" y="366.0" font-size="11" fill="#334155" text-anchor="middle">Mean Latency</text>
+<text x="353.5" y="380.0" font-size="11" fill="#334155" text-anchor="middle">(s)</text>
+<rect x="491.5" y="255.0" width="34.0" height="93.0" rx="3" fill="#94a3b8"/>
+<text x="508.5" y="250.0" font-size="10" font-weight="600" fill="#1e293b" text-anchor="middle">18.3</text>
+<rect x="529.5" y="266.5" width="34.0" height="81.5" rx="3" fill="#3b82f6"/>
+<text x="546.5" y="261.5" font-size="10" font-weight="600" fill="#1e293b" text-anchor="middle">16.0</text>
+<rect x="567.5" y="136.5" width="34.0" height="211.5" rx="3" fill="#10b981"/>
+<text x="584.5" y="131.5" font-size="10" font-weight="600" fill="#1e293b" text-anchor="middle">41.6</text>
+<text x="546.5" y="366.0" font-size="11" fill="#334155" text-anchor="middle">P90 Latency</text>
+<text x="546.5" y="380.0" font-size="11" fill="#334155" text-anchor="middle">(s)</text>
+<rect x="684.5" y="342.9" width="34.0" height="5.1" rx="3" fill="#94a3b8"/>
+<text x="701.5" y="337.9" font-size="10" font-weight="600" fill="#1e293b" text-anchor="middle">1.0</text>
+<rect x="722.5" y="340.8" width="34.0" height="7.2" rx="3" fill="#3b82f6"/>
+<text x="739.5" y="335.8" font-size="10" font-weight="600" fill="#1e293b" text-anchor="middle">1.4</text>
+<rect x="760.5" y="322.6" width="34.0" height="25.4" rx="3" fill="#10b981"/>
+<text x="777.5" y="317.6" font-size="10" font-weight="600" fill="#1e293b" text-anchor="middle">5.0</text>
+<text x="739.5" y="366.0" font-size="11" fill="#334155" text-anchor="middle">Mean LLM</text>
+<text x="739.5" y="380.0" font-size="11" fill="#334155" text-anchor="middle">Calls</text>
+</svg>

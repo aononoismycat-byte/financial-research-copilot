@@ -54,7 +54,7 @@ Single process, single SQLite file, no external services required (an LLM endpoi
 | `app/tools/financial.py` | Deterministic `yoy_growth`, `percent_change`, `ratio`; unit parsing; numeric & currency grounding helpers. |
 | `app/tools/consistency.py` | Cross-checks computed % changes against percentage changes printed next to the cited figure in the passage (catches mismatched table columns). |
 | `app/tools/calculator_tools.py` | Tool schemas exposed to the LLM + validated dispatch. |
-| `app/agent/*` | LangGraph state, nodes, routing, prompts, model back-ends, citation post-processing. |
+| `app/agent/*` | LangGraph state, nodes, routing, prompts, model back-ends (with token accounting & `json_schema` fallback), citation post-processing, and internal A/B/C evaluation wrappers (`baselines.py`). |
 | `app/api/*` | REST + SSE endpoints and API schemas. |
 
 ## 3. LangGraph workflow
@@ -179,4 +179,18 @@ percentage-point deltas for ratio metrics.
 | Explicit `calculate` node with tool calling | Free-form ReAct agent | Bounded, auditable, cheaper; the graph decides *when* to calculate, the model only chooses *what*. |
 | Extractive no-LLM mode | Refuse to run without a key | The whole pipeline (upload → retrieval → routing → citations) is demonstrable without credentials; it is clearly labelled and never invents numbers. |
 | Table-row heuristic | Camelot / `find_tables()` | `find_tables()` costs seconds per page on 370-page reports; the heuristic is O(lines) and fixed the main failure (label/value separation). Complex multi-header tables remain a limitation. |
-| Windows `msvcp140.dll` preload | Pinning old onnxruntime | Anaconda ships an old C++ runtime that crashes recent onnxruntime; preloading the system DLL (plus a subprocess probe) keeps current versions working and can never take the server down. |
+| Windows `msvcp140.dll` preload | Pinning old onnxruntime | Anaconda ships an old C++ runtime that crashes recent onnxruntime; preloading the system DLL (guarded by `sys.platform == "win32"`, plus a subprocess probe) keeps current versions working on Windows while remaining a zero-cost no-op in Linux containers. |
+
+## 8. Containerized Deployment Topology & Evaluation Architecture
+
+### Docker / Nginx Runtime Topology
+* `frontend` container (`node:22-alpine` builder → `nginx:1.27-alpine` runtime): compiles the React SPA with `VITE_API_BASE=""` (relative `/api/*` paths; no hardcoded `localhost` URLs), serves static assets, and reverse-proxies `/api/*` to `http://backend:8000` with `proxy_buffering off` and `proxy_read_timeout 300s` for unbuffered SSE streaming.
+* `backend` container (`python:3.11-slim` + `libgomp1`, non-root `appuser`): mounts a named volume (`copilot_data:/app/data`) holding SQLite, uploaded PDFs, and cached `fastembed` ONNX weights (weights are never baked into the image). `compose.yaml` defines `extra_hosts: ["host.docker.internal:host-gateway"]` so containers can optionally call a host Ollama service on Windows, macOS, and Linux. See [DEPLOYMENT.md](DEPLOYMENT.md).
+
+### Internal Evaluation Harness (`app/agent/baselines.py` + `eval/`)
+To benchmark architecture choices fairly without duplicating retrieval or polluting public `/api/agent/*` endpoints, `app/agent/baselines.py` exposes an internal `run_eval_system(...)` entry point supporting three controlled configurations over the exact same SQLite corpus, `HybridRetriever`, `LLMResearchModel`, deterministic calculators, and citation/unverified-number post-processing:
+* **A (`naive_rag`)**: single hybrid retrieval → single LLM synthesis (`NAIVE_RAG_SYSTEM`), no planning, no tools, no reflection, no retries.
+* **B (`rag_tools`)**: single hybrid retrieval → heuristic calculation gating → deterministic tool calling + 3-layer grounding → final synthesis (ablation isolating tools without multi-step orchestration).
+* **C (`full_agent`)**: the unchanged 7-node LangGraph StateGraph.
+
+`LLMResearchModel` tracks per-call prompt/completion/total token usage from provider `usage_metadata` / `response_metadata` and falls back to `method="json_schema"` when a local OpenAI-compatible server echoes a Pydantic schema instead of structured arguments. See [eval/README.md](eval/README.md).

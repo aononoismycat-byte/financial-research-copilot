@@ -15,6 +15,8 @@ from __future__ import annotations
 import json
 import logging
 import re
+import threading
+from dataclasses import dataclass
 from typing import Any, Protocol, TypeVar
 
 from langchain_core.language_models import BaseChatModel
@@ -42,10 +44,29 @@ class LLMOutputError(RuntimeError):
     pass
 
 
+@dataclass
+class TokenUsage:
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    total_tokens: int = 0
+    calls_with_usage: int = 0
+
+    def as_optional_dict(self) -> dict[str, int | None]:
+        if self.calls_with_usage == 0:
+            return {"prompt_tokens": None, "completion_tokens": None, "total_tokens": None}
+        return {
+            "prompt_tokens": self.prompt_tokens,
+            "completion_tokens": self.completion_tokens,
+            "total_tokens": self.total_tokens,
+        }
+
+
 class ResearchModel(Protocol):
     mode: str
     model_name: str
 
+    def reset_usage(self) -> None: ...
+    def usage_snapshot(self) -> TokenUsage: ...
     def analyze(self, question: str, documents: list[dict]) -> QuestionAnalysis: ...
     def plan(self, question: str, analysis: QuestionAnalysis, documents: list[dict], max_tasks: int) -> ResearchPlan: ...
     def request_calculations(self, question: str, analysis: QuestionAnalysis, evidence: list[Evidence],
@@ -54,6 +75,7 @@ class ResearchModel(Protocol):
                 calculations: list[CalculationResult], queries_issued: list[str]) -> ReflectionResult: ...
     def answer(self, question: str, analysis: QuestionAnalysis, evidence: list[Evidence],
                calculations: list[CalculationResult], reflection: ReflectionResult | None) -> DraftAnswer: ...
+    def answer_naive(self, question: str, evidence: list[Evidence]) -> DraftAnswer: ...
 
 
 _THINK_RE = re.compile(r"<think>.*?</think>", re.S)
@@ -71,6 +93,47 @@ class LLMResearchModel:
         self.chat = chat
         self.model_name = model_name or getattr(chat, "model_name", "") or type(chat).__name__
         self.evidence_chars = evidence_chars
+        self._usage = TokenUsage()
+        self._usage_lock = threading.Lock()
+
+    def reset_usage(self) -> None:
+        with self._usage_lock:
+            self._usage = TokenUsage()
+
+    def usage_snapshot(self) -> TokenUsage:
+        with self._usage_lock:
+            return TokenUsage(
+                prompt_tokens=self._usage.prompt_tokens,
+                completion_tokens=self._usage.completion_tokens,
+                total_tokens=self._usage.total_tokens,
+                calls_with_usage=self._usage.calls_with_usage,
+            )
+
+    def _record_usage(self, msg: Any) -> None:
+        if msg is None:
+            return
+        meta = getattr(msg, "usage_metadata", None)
+        p = c = t = None
+        if isinstance(meta, dict):
+            p = meta.get("input_tokens")
+            c = meta.get("output_tokens")
+            t = meta.get("total_tokens")
+        if p is None and c is None:
+            rmeta = getattr(msg, "response_metadata", None) or {}
+            tu = rmeta.get("token_usage") or rmeta.get("usage") or {}
+            if isinstance(tu, dict):
+                p = tu.get("prompt_tokens", tu.get("input_tokens"))
+                c = tu.get("completion_tokens", tu.get("output_tokens"))
+                t = tu.get("total_tokens")
+        if p is None and c is None and t is None:
+            return
+        pi, ci = int(p or 0), int(c or 0)
+        ti = int(t) if t is not None else (pi + ci)
+        with self._usage_lock:
+            self._usage.prompt_tokens += pi
+            self._usage.completion_tokens += ci
+            self._usage.total_tokens += ti
+            self._usage.calls_with_usage += 1
 
     # -- helpers -----------------------------------------------------------------
     @staticmethod
@@ -79,34 +142,46 @@ class LLMResearchModel:
 
     def _structured(self, schema: type[T], system: str, user: str) -> T:
         messages = self._messages(system, user)
-        try:
-            # function calling is the most widely supported structured-output
-            # mechanism across OpenAI-compatible servers
-            runnable = self.chat.with_structured_output(schema, method="function_calling", include_raw=True)
-        except (TypeError, ValueError):  # chat models without a `method` option
-            runnable = self.chat.with_structured_output(schema, include_raw=True)
-        out = runnable.invoke(messages)
-        parsed = out.get("parsed") if isinstance(out, dict) else out
-        if isinstance(parsed, schema):
-            return parsed
-        if isinstance(parsed, dict):
-            return schema.model_validate(parsed)
-        raw: AIMessage | None = out.get("raw") if isinstance(out, dict) else None
-        # Some OpenAI-compatible servers ignore forced tool_choice and reply in text/JSON.
-        if raw is not None:
-            for call in getattr(raw, "tool_calls", []) or []:
-                try:
-                    return schema.model_validate(call.get("args", {}))
-                except ValidationError:
-                    pass
-            m = _JSON_RE.search(_strip_think(str(raw.content)))
-            if m:
-                try:
-                    return schema.model_validate(json.loads(m.group(0)))
-                except (ValidationError, json.JSONDecodeError):
-                    pass
-        err = out.get("parsing_error") if isinstance(out, dict) else None
-        raise LLMOutputError(f"model did not return a valid {schema.__name__}: {err}")
+        methods: tuple[str | None, ...] = ("function_calling", "json_schema")
+        last_err: Any = None
+        for idx, method in enumerate(methods):
+            try:
+                if method is not None:
+                    runnable = self.chat.with_structured_output(schema, method=method, include_raw=True)
+                else:
+                    runnable = self.chat.with_structured_output(schema, include_raw=True)
+            except (TypeError, ValueError):
+                if idx == 0:
+                    runnable = self.chat.with_structured_output(schema, include_raw=True)
+                    methods = (None,)
+                else:
+                    break
+            out = runnable.invoke(messages)
+            raw: AIMessage | None = out.get("raw") if isinstance(out, dict) else None
+            self._record_usage(raw)
+            parsed = out.get("parsed") if isinstance(out, dict) else out
+            if isinstance(parsed, schema):
+                return parsed
+            if isinstance(parsed, dict):
+                return schema.model_validate(parsed)
+            # Some OpenAI-compatible servers ignore forced tool_choice and reply in text/JSON.
+            if raw is not None:
+                for call in getattr(raw, "tool_calls", []) or []:
+                    try:
+                        return schema.model_validate(call.get("args", {}))
+                    except ValidationError:
+                        pass
+                m = _JSON_RE.search(_strip_think(str(raw.content)))
+                if m:
+                    try:
+                        return schema.model_validate(json.loads(m.group(0)))
+                    except (ValidationError, json.JSONDecodeError):
+                        pass
+            last_err = out.get("parsing_error") if isinstance(out, dict) else None
+            # Only fall back to json_schema if the chat model actually supports method= (real ChatOpenAI)
+            if len(methods) == 1:
+                break
+        raise LLMOutputError(f"model did not return a valid {schema.__name__}: {last_err}")
 
     # -- nodes ----------------------------------------------------------------------
     def analyze(self, question: str, documents: list[dict]) -> QuestionAnalysis:
@@ -127,6 +202,7 @@ class LLMResearchModel:
             f"{prompts.format_evidence(evidence, self.evidence_chars)}"
         )
         msg = self.chat.bind_tools(CALCULATOR_TOOLS).invoke(self._messages(system, user))
+        self._record_usage(msg)
         calls = [{"name": c["name"], "args": c.get("args", {})} for c in (msg.tool_calls or [])]
         return calls[:max_calls], _strip_think(str(msg.content))[:500]
 
@@ -150,12 +226,24 @@ class LLMResearchModel:
         )
         return self._structured(DraftAnswer, system, user)
 
+    def answer_naive(self, question: str, evidence: list[Evidence]) -> DraftAnswer:
+        """Single-shot RAG answer (no tool outputs, no reflection notes)."""
+        system = prompts.NAIVE_RAG_SYSTEM.format(untrusted=prompts.UNTRUSTED_NOTICE)
+        user = f"Question: {question}\n\n{prompts.format_evidence(evidence, self.evidence_chars)}"
+        return self._structured(DraftAnswer, system, user)
+
 
 class ExtractiveResearchModel:
     """Deterministic no-LLM mode (clearly labelled as such in API and UI)."""
 
     mode = "extractive"
     model_name = "extractive (no LLM)"
+
+    def reset_usage(self) -> None:
+        return None
+
+    def usage_snapshot(self) -> TokenUsage:
+        return TokenUsage()
 
     def analyze(self, question, documents):
         return heuristics.heuristic_analysis(question, documents)
@@ -197,6 +285,9 @@ class ExtractiveResearchModel:
             analysis=bullets,
             uncertainty="Configure an LLM provider (LLM_PROVIDER=openai) for synthesized answers and calculations.",
         )
+
+    def answer_naive(self, question: str, evidence: list[Evidence]) -> DraftAnswer:
+        return self.answer(question, heuristics.heuristic_analysis(question, []), evidence, [], None)
 
 
 def build_research_model(settings: Settings) -> ResearchModel:

@@ -59,7 +59,7 @@ _METRIC_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
 _CALC_RE = re.compile(
     r"\b(change|changed|growth|grow|grew|increase|increased|decrease|decreased|decline|declined|"
     r"year[- ]over[- ]year|yoy|y-o-y|compared (to|with) (the )?(prior|previous|last) year|"
-    r"percentage|percent|ratio|margin of|as a (%|percent))\b",
+    r"percentage|percent|ratio|margin of|as a (%|percent)|calculate|compute|proportion|share of)\b",
     re.I,
 )
 _YOY_RE = re.compile(r"year[- ]over[- ]year|\byoy\b|y-o-y|prior year|previous year|last year|grow|change", re.I)

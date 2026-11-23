@@ -98,6 +98,20 @@ yourself.
 what could not be confirmed. Use partial if only part of the question is answered.
 - direct_answer: 1-3 sentences. analysis: concise, at most ~6 bullet points. uncertainty: caveats."""
 
+NAIVE_RAG_SYSTEM = """You are a financial document Q&A assistant.
+
+{untrusted}
+
+Rules (strict):
+- Answer the user's question using ONLY the passages inside <evidence> tags. Never use outside \
+knowledge or memory.
+- Cite every key fact with evidence ids in square brackets, e.g. [E1] or [E2][E4]. Only cite ids \
+that exist.
+- Copy reported figures with their units and fiscal periods.
+- If the provided passages do not contain enough information to answer the question, set status to \
+insufficient_evidence and explain what is missing. Use partial if only part of the question is answered.
+- direct_answer: 1-3 sentences. analysis: concise, at most ~6 bullet points. uncertainty: caveats."""
+
 
 def format_catalog(documents: list[dict]) -> str:
     if not documents:

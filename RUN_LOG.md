@@ -48,3 +48,25 @@ Chronological record of the build (2026-11-23, Windows 11 laptop, i5-13500HX, 16
 - Browser E2E run 2 (`1280×800`, after responsive fix): HSBC Annual Report 2025 staff pay % streamed all 10 LangGraph nodes live over SSE including Round 1 `[ungrounded]` rejection → `Conditional retry` → Round 2 Note 5 (`+5.89%`, `✓ inputs verified in cited evidence`, p.296) in 33.86 s.
 - Live-LLM pytest (`RUN_LIVE_LLM=1 pytest -m live_llm -s -v`): 2/2 passed in 54.20 s.
 - 6-scenario evaluation: see `docs/eval/real_model_results.md` and [TEST_REPORT.md](TEST_REPORT.md).
+
+## 5. Phase 3 — Release Engineering & Reproducible RAG Benchmark (Baseline `5ee0cdc`)
+
+### P1: Containerization, CI & Hygiene
+- Checked local host for container runtimes: Docker Engine, Docker Desktop, Podman, and WSL distros are **not installed** locally; documented this transparently in `DEPLOYMENT.md`, `README.md`, and `TEST_REPORT.md`.
+- Created production-oriented `backend/Dockerfile` (`python:3.11-slim` + `libgomp1`, non-root `appuser`, stdlib healthcheck, no baked model weights), `frontend/Dockerfile` (`node:22-alpine` → `nginx:1.27-alpine`, `VITE_API_BASE=""`), `frontend/nginx.conf` (unbuffered SSE `/api/` proxy), `compose.yaml` (named volume `copilot_data:/app/data`, `extra_hosts` for host Ollama across OSes), `.dockerignore` files, and `DEPLOYMENT.md`.
+- Created `.github/workflows/ci.yml` with pinned official actions (`checkout@v4`, `setup-python@v5`, `setup-node@v4`) covering backend (`ruff` + default `pytest`), frontend (`npm ci`, `oxlint`, `typecheck`, `vitest`, `vite build`), and Ubuntu Docker Compose build + smoke + persistence verification.
+- Fixed two Linux/container issues caught during audit:
+  - **#15 (`win32_setctime==1.2.1` in `requirements.lock`):** Added `; sys_platform == "win32"` environment marker so lockfile installs cleanly on Linux; `backend/Dockerfile` installs cross-platform `requirements.txt`.
+  - **#16 (Docker Compose empty `${VAR:-}` env vars):** Added `@field_validator(..., mode="before")` in `backend/app/config.py` normalizing blank strings to `None` for optional `llm_base_url` / `llm_api_key` / `llm_reasoning_effort` (tested in `tests/test_release_config.py`).
+
+### P2: Controlled A/B/C Benchmark (`eval/`)
+- Implemented internal `NaiveRAGSystem` (**A**), `RAGWithToolsSystem` (**B**), and `FullAgentSystem` (**C**) in `backend/app/agent/baselines.py` + token usage tracking in `backend/app/agent/models.py` without changing public `/api/agent/*` endpoints (verified by `tests/test_baselines.py`).
+- Built and programmatically verified a 60-question dataset (`eval/dataset/financial_qa_v1.jsonl`: `15 FE / 15 FC / 10 CM / 10 RQ / 10 IE`, `12 dev / 48 test`, **137 verbatim PDF quotes**, **15 Python-recomputed formulas**, **10 absence checks**, 0 errors via `eval/verify_dataset.py`).
+- Fixed two evaluation/model issues discovered during `dev` runs:
+  - **#17 (Duplicate KPI summary pages):** Standard Chartered repeats key figures across multiple summary pages (pp.5, 13, 15, 18, 19, 37); added canonical duplicate pages in `build_dataset.py` and switched `evidence_recall_at_k` to per-document verified-page recall so multi-page summaries are not penalized.
+  - **#18 (Local Ollama `qwen3-8b-8k` JSON schema echo on `function_calling`):** Occurred 4/36 times on `dev`; added `method="json_schema"` structured fallback on parse failure in `LLMResearchModel._structured()` (while preserving immediate exception propagation on provider errors) and in `eval/judge.py`. Subsequent `live_qwen3_test30` (90 runs) and judge (36 runs) both achieved **0 runtime errors / 0 timeouts**.
+- Executed:
+  1. `dry_run_dev` (`extractive`, 36 runs, 0 errors → `eval/reports/dry_run_dev/`).
+  2. `live_qwen3_dev` (`qwen3-8b-8k`, 36 live runs → Rule correctness A `66.7%`, B `91.7%`, C `100.0%`).
+  3. `live_qwen3_test30` (`qwen3-8b-8k`, 30 stratified held-out `test` items × 3 systems = 90 live runs + 36 optional LLM-judge runs → `eval/reports/BENCHMARK_REPORT.md` & `eval/reports/ANALYSIS.md`).
+- Updated `README.md` (12-section portfolio layout), `ARCHITECTURE.md`, `TEST_REPORT.md`, and verified all backend/frontend tests, linters, builds, and repo hygiene before local commit.
