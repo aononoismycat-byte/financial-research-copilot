@@ -1,0 +1,9 @@
+# Local model profile used for real-model verification of this project.
+# Base: Qwen3 8B (Apache-2.0) served by Ollama. Only change: an 8K context window
+# (Ollama's default of 4096 tokens is too small for evidence prompts; 8K still fits
+# entirely in 8 GB of VRAM).
+#   ollama pull qwen3:8b
+#   ollama create qwen3-8b-8k -f ollama/Modelfile.qwen3-8b-8k
+FROM qwen3:8b
+PARAMETER num_ctx 8192
+PARAMETER temperature 0

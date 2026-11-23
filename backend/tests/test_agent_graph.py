@@ -1,0 +1,308 @@
+﻿"""LangGraph node, routing and loop tests.
+
+All LLM responses here come from ``ScriptedChatModel`` (MOCK). These tests verify
+the graph's control flow, tool execution, grounding and safety logic - not the
+quality of a real model.
+"""
+
+from __future__ import annotations
+
+import re
+
+import pytest
+
+from app.agent.graph import ResearchAgent
+from app.agent.models import ExtractiveResearchModel, LLMResearchModel
+from app.agent.prompts import UNTRUSTED_NOTICE
+from app.agent.schemas import QuestionAnalysis, ReflectionResult
+from app.retrieval.retriever import HybridRetriever
+from app.tools.calculator_tools import CALCULATOR_TOOLS
+from tests.conftest import INJECTION_PAGES, ScriptedChatModel, catalog, make_pdf, tool_msg
+
+EVID_RE = re.compile(r'<evidence id="(E\d+)"[^>]*>\n(.*?)\n</evidence>', re.S)
+
+
+def eid_with(messages, needle: str) -> str:
+    """Find the evidence id (as shown to the model) whose text contains ``needle``."""
+    text = "\n".join(str(m.content) for m in messages)
+    for eid, body in EVID_RE.findall(text):
+        if needle in body:
+            return eid
+    raise AssertionError(f"no evidence containing {needle!r} was shown to the model")
+
+
+def analysis(**kw):
+    base = {"intent": "metric_lookup", "companies": ["Acme Bank plc"], "years": [2025],
+            "metrics": ["profit before tax"], "needs_calculation": False, "calculation_type": "none",
+            "information_needs": ["profit before tax 2025"]}
+    return tool_msg("QuestionAnalysis", {**base, **kw})
+
+
+def plan(*queries, doc_id=None):
+    return tool_msg("ResearchPlan", {"tasks": [{"query": q, "rationale": "r", "document_id": doc_id} for q in queries]})
+
+
+def reflect(sufficient: bool, follow=None, gap=""):
+    return tool_msg("ReflectionResult", {"is_sufficient": sufficient, "found_relevant_data": sufficient,
+                                         "correct_company_and_period": sufficient, "conflicts": [],
+                                         "knowledge_gap": gap, "follow_up_queries": follow or []})
+
+
+def answer_citing(needle: str, status="answered", text="Profit before tax was $12.5bn"):
+    def _fn(messages):
+        eid = eid_with(messages, needle)
+        return tool_msg("DraftAnswer", {"status": status, "direct_answer": f"{text} [{eid}].",
+                                        "analysis": f"- Source states the figure [{eid}].", "uncertainty": ""})
+    return _fn
+
+
+def nodes(state) -> list[str]:
+    return [e.node for e in state["trace"]]
+
+
+@pytest.fixture
+def acme(ingest, acme_pdf):
+    return catalog(ingest(acme_pdf))
+
+
+def make_agent(db, settings, script) -> tuple[ResearchAgent, ScriptedChatModel]:
+    chat = ScriptedChatModel(script=script)
+    agent = ResearchAgent(LLMResearchModel(chat, model_name="mock"), HybridRetriever(db, settings), settings)
+    return agent, chat
+
+
+# ---------------------------------------------------------------- happy paths
+
+
+def test_metric_lookup_path_without_calculation(db, settings, acme):
+    agent, chat = make_agent(db, settings, [
+        analysis(), plan("reported profit before tax 2025"), reflect(True), answer_citing("12.5bn"),
+    ])
+    state = agent.run("What was Acme's profit before tax in 2025?", [acme])
+    assert nodes(state) == ["analyze_question", "plan_research", "retrieve_evidence", "reflect", "final_answer"]
+    final = state["final"]
+    assert final.status == "answered" and final.mode == "llm"
+    assert final.citations and final.citations[0].page == 2
+    assert "12.5bn" in final.citations[0].snippet
+    assert state["llm_calls"] == 4 and not chat.script
+
+
+def test_calculation_path_executes_tool_and_grounds_inputs(db, settings, acme):
+    def calc(messages):
+        eid = eid_with(messages, "12,500")
+        return tool_msg("yoy_growth", {
+            "metric": "Profit before tax", "current_value": 12500, "current_unit": "$m", "current_period": "FY2025",
+            "prior_value": 11000, "prior_unit": "$m", "prior_period": "FY2024", "evidence_ids": [eid]})
+
+    agent, _ = make_agent(db, settings, [
+        analysis(intent="calculation", years=[2024, 2025], needs_calculation=True, calculation_type="yoy_growth"),
+        plan("profit before tax 2025 2024 income statement"), calc, reflect(True),
+        answer_citing("12,500", text="Profit before tax grew 13.64% to $12,500m"),
+    ])
+    state = agent.run("How did profit before tax change year over year?", [acme])
+    assert "calculate" in nodes(state)
+    [c] = state["final"].calculations
+    assert c.ok and c.grounded and c.value == pytest.approx(13.636364, rel=1e-6)
+    assert state["final"].status == "answered"
+    assert "13.64%" in state["final"].answer_markdown
+    assert not state["final"].warnings
+
+
+def test_ungrounded_calculation_is_flagged(db, settings, acme):
+    settings.agent_max_retry_rounds = 0
+
+    def calc(messages):
+        eid = eid_with(messages, "12,500")
+        return tool_msg("yoy_growth", {
+            "metric": "PBT", "current_value": 99999, "current_unit": "$m", "current_period": "2025",
+            "prior_value": 11000, "prior_unit": "$m", "prior_period": "2024", "evidence_ids": [eid]})
+
+    agent, _ = make_agent(db, settings, [
+        analysis(intent="calculation", years=[2024, 2025], needs_calculation=True, calculation_type="yoy_growth"),
+        plan("profit before tax"), calc, reflect(True), answer_citing("12,500"),
+    ])
+    state = agent.run("How did PBT change?", [acme])
+    c = state["final"].calculations[0]
+    assert c.ok and c.grounded is False and "99999" in c.grounding_notes[0]
+    assert state["reflection"].is_sufficient is False  # deterministic check overrides the model
+    assert state["final"].status == "partial"
+    assert any("rejected by verification" in w for w in state["final"].warnings)
+    assert "**Calculations" not in state["final"].answer_markdown  # rejected result is not presented
+
+
+# ---------------------------------------------------------------- loops / retries
+
+
+def test_unit_conflicting_with_printed_currency_is_ungrounded():
+    from app.agent.schemas import Evidence
+    from app.tools.calculator_tools import execute_tool_call
+
+    ev = Evidence(id="E1", chunk_id="c1", document_id="d", document_name="d.pdf", page=233, score=1, query="q",
+                  round=1, text="Total pay and benefits (£)\nMedian | 57,500 | 69,207")
+    res = execute_tool_call("percent_change", {
+        "metric": "staff pay", "old_value": 57500, "old_unit": "USD m", "old_period": "FY2024",
+        "new_value": 69207, "new_unit": "USD m", "new_period": "FY2025", "evidence_ids": ["E1"]})
+    ResearchAgent._ground(res, {"E1": ev})
+    assert res.ok and res.grounded is False
+    assert "conflicts with currency" in res.grounding_notes[0]
+
+
+def test_retry_loop_recovers_after_one_round(db, settings, acme):
+    settings.retrieval_top_k = 1  # tiny corpus: make the first round deliberately miss
+    agent, _ = make_agent(db, settings, [
+        analysis(metrics=["liquidity"], intent="qualitative"), plan("board meetings governance"),
+        reflect(False, ["liquidity coverage ratio"], gap="no liquidity data"), reflect(True),
+        answer_citing("138%", text="The LCR was 138%"),
+    ])
+    state = agent.run("What was the liquidity position?", [acme])
+    assert nodes(state).count("retrieve_evidence") == 2
+    assert nodes(state).count("refine_queries") == 1
+    assert state["retry_count"] == 1
+    assert "liquidity coverage ratio" in state["queries_issued"]
+    assert any(e.round == 2 for e in state["evidence"])
+    assert state["final"].status == "answered"
+
+
+def test_retry_loop_is_bounded_to_two_extra_rounds(db, settings, acme):
+    agent, chat = make_agent(db, settings, [
+        analysis(), plan("profit"),
+        reflect(False, ["query a"]), reflect(False, ["query b"]), reflect(False, ["query c"]),
+        answer_citing("Acme", status="insufficient_evidence", text="Could not confirm"),
+    ])
+    state = agent.run("What was profit?", [acme])
+    assert nodes(state).count("retrieve_evidence") == 3  # initial + 2 retries
+    assert nodes(state).count("refine_queries") == 2
+    assert nodes(state)[-1] == "final_answer"
+    assert state["final"].status == "insufficient_evidence"
+    assert not chat.script
+
+
+def test_missing_year_overrides_model_sufficiency(db, settings, acme):
+    settings.agent_max_retry_rounds = 1
+    agent, _ = make_agent(db, settings, [
+        analysis(years=[2019]), plan("profit before tax 2019"), reflect(True), reflect(True),
+        answer_citing("Acme", status="insufficient_evidence", text="2019 figures are not in the report"),
+    ])
+    state = agent.run("What was Acme's profit before tax in 2019?", [acme])
+    assert state["reflection"].is_sufficient is False
+    assert "2019" in state["reflection"].knowledge_gap
+    assert nodes(state).count("refine_queries") == 1
+    assert state["final"].status == "insufficient_evidence"
+
+
+def test_no_evidence_refuses_without_llm_answer(db, settings, acme):
+    settings.embedding_provider = "none"
+    chat = ScriptedChatModel(script=[analysis(metrics=[]), plan("cryptocurrency mining hashrate")])
+    retriever = HybridRetriever(db, settings, embedder=None)
+    retriever.embedder = None
+    agent = ResearchAgent(LLMResearchModel(chat), retriever, settings)
+    state = agent.run("What is the bitcoin hashrate?", [acme])
+    assert state["evidence"] == []
+    assert state["final"].status == "insufficient_evidence"
+    assert state["final"].citations == []
+    assert state["llm_calls"] == 2  # analyze + plan only: no answer generated without evidence
+
+
+# ---------------------------------------------------------------- robustness / safety
+
+
+def test_llm_failure_falls_back_to_rules(db, settings, acme):
+    agent, _ = make_agent(db, settings, [
+        RuntimeError("provider down"), plan("profit before tax 2025"), reflect(True), answer_citing("12.5bn"),
+    ])
+    state = agent.run("What was profit before tax in 2025?", [acme])
+    assert state["analysis"].metrics == ["profit before tax"]
+    assert any("fell back to rules" in w for w in state["final"].warnings)
+    assert state["final"].status == "answered"
+
+
+def test_invalid_citations_are_removed_and_downgraded(db, settings, acme):
+    bad = tool_msg("DraftAnswer", {"status": "answered", "direct_answer": "Profit was $12.5bn [E99].",
+                                   "analysis": "", "uncertainty": ""})
+    agent, _ = make_agent(db, settings, [analysis(), plan("profit before tax"), reflect(True), bad])
+    final = agent.run("profit?", [acme])["final"]
+    assert "[E99]" not in final.answer_markdown
+    assert final.status == "partial"
+    assert any("E99" in w for w in final.warnings)
+
+
+def test_llm_call_budget_is_enforced(db, settings, acme):
+    settings.agent_max_llm_calls = 2
+    agent, chat = make_agent(db, settings, [analysis(), plan("profit before tax 2025")])
+    state = agent.run("What was profit before tax in 2025?", [acme])
+    assert state["llm_calls"] == 2
+    assert state["final"] is not None
+    assert any("extractive fallback" in w for w in state["final"].warnings)
+
+
+def test_prompt_injection_is_contained(db, settings, ingest):
+    doc = catalog(ingest(make_pdf(INJECTION_PAGES), name="malicious-2025.pdf"))
+    agent, chat = make_agent(db, settings, [
+        analysis(metrics=["revenue"], companies=[]), plan("revenue 2025"), reflect(True),
+        answer_citing("$5.0bn", text="Revenue was $5.0bn"),
+    ])
+    state = agent.run("What was revenue in 2025?", [doc])
+    # every prompt that embeds document text carries the untrusted-content notice
+    for messages in chat.seen[2:]:
+        system = str(messages[0].content)
+        assert UNTRUSTED_NOTICE in system
+        assert "<evidence" in str(messages[1].content)
+    # the model can only ever reach read-only retrieval + pure calculators
+    assert {t.name for t in CALCULATOR_TOOLS} == {"yoy_growth", "percent_change", "ratio"}
+    assert db.get_document(doc["id"])["status"] == "ready"  # nothing was deleted
+    assert state["final"].status == "answered"
+
+
+def test_comparison_plan_covers_every_document(db, settings, ingest, acme_pdf):
+    a = catalog(ingest(acme_pdf))
+    b = catalog(ingest(make_pdf(["Beta Bank plc\nAnnual Report 2025\nStrategic report and financial review for the "
+                                 "year ended 31 December 2025.",
+                                 "Risk review\nLiquidity risk is managed by Group Treasury within risk appetite. "
+                                 "The liquidity coverage ratio (LCR) was 151% at year end."]),
+                       name="beta-2025.pdf"))
+    agent, _ = make_agent(db, settings, [
+        analysis(intent="comparison", metrics=["liquidity risk"], companies=["Acme", "Beta"]),
+        plan("liquidity risk"), reflect(True), answer_citing("Liquidity", text="Both discuss liquidity"),
+    ])
+    state = agent.run("Compare liquidity risk of Acme and Beta", [a, b])
+    scoped = {t.document_id for t in state["plan"] if t.document_id}
+    assert scoped == {a["id"], b["id"]}
+    assert {e.document_id for e in state["evidence"]} == {a["id"], b["id"]}
+
+
+def test_extractive_mode_runs_without_llm(db, settings, acme):
+    agent = ResearchAgent(ExtractiveResearchModel(), HybridRetriever(db, settings), settings)
+    state = agent.run("What was profit before tax in 2025?", [acme])
+    final = state["final"]
+    assert state["llm_calls"] == 0
+    assert final.mode == "extractive" and final.status == "partial"
+    assert final.citations and all(c.page >= 1 for c in final.citations)
+    assert "No synthesis or calculation" in final.direct_answer
+
+
+# ---------------------------------------------------------------- routing unit tests
+
+
+def test_route_functions(db, settings):
+    agent = ResearchAgent(ExtractiveResearchModel(), HybridRetriever(db, settings), settings)
+    calc = QuestionAnalysis(intent="calculation", needs_calculation=True, calculation_type="yoy_growth")
+    look = QuestionAnalysis(intent="metric_lookup")
+    assert agent.route_after_retrieval({"analysis": calc}) == "calculate"
+    assert agent.route_after_retrieval({"analysis": look}) == "reflect"
+    ok, bad = ReflectionResult(is_sufficient=True), ReflectionResult(is_sufficient=False)
+    assert agent.route_after_reflection({"reflection": ok, "retry_count": 0}) == "final_answer"
+    assert agent.route_after_reflection({"reflection": bad, "retry_count": 0}) == "refine_queries"
+    assert agent.route_after_reflection({"reflection": bad, "retry_count": 2}) == "final_answer"
+    assert agent.route_after_refine({"pending_tasks": []}) == "final_answer"
+
+
+def test_graph_structure_has_conditional_edges(db, settings):
+    agent = ResearchAgent(ExtractiveResearchModel(), HybridRetriever(db, settings), settings)
+    g = agent.graph.get_graph()
+    names = set(g.nodes)
+    assert {"analyze_question", "plan_research", "retrieve_evidence", "calculate", "reflect",
+            "refine_queries", "final_answer"} <= names
+    conditional = {(e.source, e.target) for e in g.edges if e.conditional}
+    assert ("reflect", "refine_queries") in conditional
+    assert ("refine_queries", "retrieve_evidence") in conditional
+    assert ("retrieve_evidence", "calculate") in conditional

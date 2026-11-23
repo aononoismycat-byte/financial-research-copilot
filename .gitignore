@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+
+# Runtime data (uploaded PDFs, SQLite index, embedding model cache)
+backend/data/
+backend/data_*/
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Downloaded sample PDFs (fetched by scripts/download_samples.py; sources in samples/SOURCES.md)
+samples/*.pdf
+
+# Node / frontend
+node_modules/
+frontend/dist/
+frontend/coverage/
+*.tsbuildinfo
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

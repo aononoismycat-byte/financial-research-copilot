@@ -1,0 +1,50 @@
+# Run log
+
+Chronological record of the build (2026-11-23, Windows 11 laptop, i5-13500HX, 16 GB RAM, RTX 4060 8 GB).
+
+## 1. Inspection
+- Workspace `e:\KIKO\AI` was empty → created a standalone `financial-research-copilot/` repo.
+- Toolchain: Python 3.11.4 (Anaconda), Node 26, Git 2.56. No LLM API key in the environment.
+- Found **Ollama** with an RTX 4060 → decided to verify with a real local model instead of mocks only.
+  Pulled `qwen3:8b` (free, Apache-2.0, ~5.2 GB).
+- Cloned the reference `gemini-fullstack-langgraph-quickstart` (commit `e34e569`, Apache-2.0) and read
+  `graph.py`, `state.py`, `prompts.py`, `App.tsx`: query generation → parallel web research (`Send`) →
+  reflection (structured `is_sufficient/knowledge_gap/follow_up_queries`) → `evaluate_research` router
+  bounded by `max_research_loops` → `finalize_answer`; front-end timeline from `onUpdateEvent`.
+- Downloaded real reports from official IR pages (HSBC Strategic Report 2025 & Annual Report and Accounts 2025,
+  Standard Chartered FY2025 press release). Note: the current date is Nov 2026, so FY2025 reports are the latest.
+
+## 2. Architecture decisions
+- FastAPI runs the compiled LangGraph in-process and streams node updates over SSE (instead of LangGraph Server).
+- SQLite (documents, chunks, FTS5) + embeddings as float32 blobs; RRF hybrid retrieval.
+- One OpenAI-compatible LLM client; plus an honest no-LLM "extractive" mode.
+- Explicit `calculate` node with tool calling + deterministic Python + numeric grounding.
+
+## 3. Problems and fixes
+
+| # | Problem | Diagnosis | Fix |
+|---|---|---|---|
+| 1 | `pip install` took ~11 min | PyPI read timeouts on this network | Retried automatically; exact versions frozen to `requirements.lock`. |
+| 2 | Python process died silently (exit `-1073741819`) when indexing | `faulthandler` showed an access violation importing **onnxruntime**: Anaconda ships `msvcp140.dll` 14.27 next to `python.exe`, recent onnxruntime needs ≥14.40 | Preload `System32\msvcp140.dll` in `app/__init__.py` **before any native extension** (PyMuPDF had already loaded the old DLL when the preload was done lazily — second attempt failed for that reason); plus a subprocess import probe so a native crash can never kill the API server (falls back to BM25). |
+| 3 | KPI page text interleaved two columns | `get_text(sort=True)` merges columns line-by-line on HSBC layouts | Switched to content-stream order. |
+| 4 | Table figures separated from labels (one cell per line) | PDF tables are positioned text | `join_table_rows()` re-attaches numeric cells: `Profit after tax \| 23,131 \| 24,999 \| 24,559`. Covered by a real-PDF test. |
+| 5 | First real-model run took 105 s and context was 4096 tokens | Ollama default `num_ctx=4096`; Qwen3 "thinking" still on with `/no_think` in the system prompt | Measured: `reasoning_effort="none"` disables thinking (2.9 s vs 21 s on a probe); new `LLM_REASONING_EFFORT` setting. Created `qwen3-8b-8k` profile (12K spilled 13 % to CPU, 8K fits fully in VRAM). Added `PROMPT_EVIDENCE_LIMIT` (8 passages, top-3 of each round guaranteed). |
+| 6 | Citation snippet showed the table header instead of the cited row | Overlap scoring favoured long header lines | Density-normalised scoring; snippet now shows `Profit after tax \| 23,131 \| 24,999 ...` (verified in UI). |
+| 7 | Mock structured output failed on fake chat model | `BaseChatModel.with_structured_output` rejects `method=` | Fallback without `method` (real `ChatOpenAI` path unchanged). |
+| 8 | Synthetic test PDFs rejected as "scanned" | <200 chars of text | Test fixtures padded (the rejection itself is correct behaviour). |
+| 9 | Duplicate-upload test failed | MuPDF writes a random `/ID` → bytes differ | Test re-uploads identical bytes. |
+| 10 | Chat column squeezed at 1024 px | fixed 320 + 384 px side panels | Responsive widths (`w-64 xl:w-80`, `w-80 2xl:w-96`). |
+| 11 | Python 3.11 SyntaxError risk in eval script | backslash inside f-string expression (3.12+ only) | Caught by ruff, moved to helper. |
+| 12 | Real-model S5 returned wrong `+20.36%` from UK CEO pay-ratio table (p.233) | Model read two 2025 columns (`69,207` total pay vs `57,500` salary in £) as 2025 vs 2024 in `USD m`, ignoring `"a 3.8% increase"` printed on the same page | Added `currencies_in_text()` grounding + `app/tools/consistency.py` stated-change cross-check, suppressed ungrounded calcs in final markdown, and added `staff costs` synonym mapping. Re-running S5 caught `+20.36%` as `[ungrounded]`, triggered `refine_queries` → Round 2 retrieved Note 5 (p.296: `19,553` vs `18,465 $m`) → verified `+5.89%`. |
+| 13 | `test_live_profit_after_tax_yoy` swapped 2024 and 2025 (`+8.08%`) | `test_live_llm.py` inherited `conftest.py`'s `chunk_size=600` fixture, splitting HSBC p.16 between the `2025 \| 2024 \| 2023` header and the PAT row | Added table column-header preservation across split chunks in `chunker.py` (unit-tested) and switched `test_live_llm.py` to production `1200/200` defaults; `pytest -m live_llm` then passed 2/2 (`-7.47%`). |
+| 14 | `oxlint` warning (`set-state-in-effect`) in `App.tsx` | Initial `useEffect` called `refreshDocuments()` directly | Moved initial fetch into effect with cancellation flag; `oxlint` now reports 0 warnings, 0 errors. |
+
+## 4. Real runs
+- Smoke (extractive, no LLM): strategic report indexed in 25.9 s (175 chunks), agent run 0.1 s, citations p.16/p.24/p.16.
+- Smoke (qwen3:8b, thinking on): "reported profit before tax 2025" → `$29.9bn` [p.16, p.16, p.4], 104.6 s, 4 LLM calls.
+- Smoke (qwen3-8b-8k, thinking off): profit after tax YoY → tool call `yoy_growth(23131, 24999)` = **−7.47 %**, grounded, 29.6 s, 5 LLM calls.
+- API uploads via `curl`: 3 real PDFs accepted; fake PDF → HTTP 415. Annual report (372 pages) indexed in ~4 min 15 s → 2,055 chunks.
+- Browser E2E run 1 (Vite dev server): upload error message shown; PAT YoY answered with calculation table (`✓ inputs found in cited evidence`); citation E1 → p.16 snippet; link `/api/documents/4dafd0d29552/file#page=16`. Took 122.9 s due to concurrent embedding of the 372-page annual report (query embedding waited on `FastEmbedder._lock`).
+- Browser E2E run 2 (`1280×800`, after responsive fix): HSBC Annual Report 2025 staff pay % streamed all 10 LangGraph nodes live over SSE including Round 1 `[ungrounded]` rejection → `Conditional retry` → Round 2 Note 5 (`+5.89%`, `✓ inputs verified in cited evidence`, p.296) in 33.86 s.
+- Live-LLM pytest (`RUN_LIVE_LLM=1 pytest -m live_llm -s -v`): 2/2 passed in 54.20 s.
+- 6-scenario evaluation: see `docs/eval/real_model_results.md` and [TEST_REPORT.md](TEST_REPORT.md).
