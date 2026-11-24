@@ -11,13 +11,14 @@ This report **explicitly separates** deterministic / mock-LLM tests from real-PD
 
 | Layer | Type | Scope | Command | Result |
 |---|---|---|---|---|
-| Backend unit & integration | Deterministic + **Mock LLM** (`ScriptedChatModel`) + Real PDF | Calculators, consistency checks, PDF/chunking, hybrid retrieval, LangGraph nodes/routing, FastAPI endpoints & SSE, A/B/C baselines, eval metrics/reports, Docker/CI config validation | `cd backend && pytest -q -m "not live_llm"` | **114 passed**, 2 skipped (`live_llm` opt-in) |
+| Backend unit & integration | Deterministic + **Mock LLM** (`ScriptedChatModel`) + Real PDF | Calculators, consistency checks, PDF/chunking, hybrid retrieval, LangGraph nodes/routing, FastAPI endpoints & SSE, A/B/C baselines, eval metrics/reports/diffs, v2 guard regression tests, Docker/CI config validation | `cd backend && pytest -q -m "not live_llm"` | **123 passed**, 2 skipped (`live_llm` opt-in) |
 | Backend live-LLM pytest | **Real PDF + Real LLM** (`qwen3-8b-8k`, BM25) | Profit after tax YoY calculation & 2012 refusal | `RUN_LIVE_LLM=1 pytest -m live_llm -s -v` | **2 passed** (in 54.20 s; Phase 2 run) |
 | Backend 6-scenario E2E eval | **Real HTTP API + Real PDFs + Real `fastembed` + Real LLM** (`qwen3-8b-8k`) | All 6 acceptance scenarios (extraction, YoY calc, risks, refusal, conditional retry, two-bank comparison) | `python scripts/eval_scenarios.py` | **6 / 6 completed** (details in §4 & `docs/eval/real_model_results.md`) |
 | Phase 3 Dataset Verification | **Deterministic vs Real PDFs** | All 60 QA items, 137 verbatim PDF quotes, 15 Python-recomputed formulas, 10 refusal absence checks | `python eval/verify_dataset.py` | **60 / 60 passed, 0 errors** |
 | Phase 3 P2 Benchmark (Dry-Run) | **No-LLM Pipeline Dry-Run** (`extractive`, `dev` split n=12) | Validates A/B/C harness, schema, metrics & SVG chart generation (strictly tagged `dry_run_extractive`) | `python eval/run_benchmark.py --mode dry-run --split dev --out-prefix dry_run_dev` | **36 / 36 runs completed**, 0 errors (`eval/reports/dry_run_dev/`) |
 | Phase 3 P2 Benchmark (Live Dev) | **Real PDFs + Real `fastembed` + Real LLM** (`qwen3-8b-8k`, `dev` split n=12) | Controlled A vs B vs C comparison on development split (36 live LLM runs) | `python eval/run_benchmark.py --mode live --split dev --out-prefix live_qwen3_dev` | **36 / 36 completed**; Rule correctness A `66.7%` → B `91.7%` → C `100.0%` (`eval/reports/dev/`) |
-| Phase 3 P2 Benchmark (Live Held-Out Test) | **Real PDFs + Real `fastembed` + Real LLM** (`qwen3-8b-8k`, stratified `test` n=30) | Controlled A vs B vs C on 30 frozen held-out test items (6/category, 90 live LLM runs) + 36 optional LLM-judge runs | `python eval/run_benchmark.py --mode live --split test --limit 30 --out-prefix live_qwen3_test30` + `eval/judge.py` | **90 / 90 runs (0 errors/timeouts) + 36 / 36 judge runs** (details in §6 & `eval/reports/BENCHMARK_REPORT.md`) |
+| Phase 3 P2 Benchmark (Live Held-Out Test v1) | **Real PDFs + Real `fastembed` + Real LLM** (`qwen3-8b-8k`, stratified `test` n=30) | Frozen v1 baseline on 30 held-out test items (90 live LLM runs) + 36 optional LLM-judge runs | `python eval/run_benchmark.py --mode live --split test --limit 30 --out-prefix live_qwen3_test30` | **90 / 90 runs (0 errors/timeouts) + 36 / 36 judge runs** (archived in `eval/reports/v1/`) |
+| Phase 3 P2 Benchmark (Live Held-Out Test v2) | **Real PDFs + Real `fastembed` + Real LLM** (`qwen3-8b-8k`, exact same 30 `test` items) | Post-fix v2 re-run verifying 4 root-cause fixes (90 live LLM runs + 36 judge runs) | `python eval/run_benchmark.py --mode live --split test --limit 30 --out-prefix live_qwen3_test30_v2` | **90 / 90 runs (0 errors/timeouts) + 36 / 36 judge runs**; C rule correctness **83.3% → 96.7%** (§6) |
 | Backend static lint | Static analysis | Ruff (`E, F, W, I, B, UP`) across `backend/` and `eval/` | `cd backend && ruff check app tests scripts ../eval` | **0 errors** |
 | Frontend unit & component | Deterministic (Vitest + Testing Library) | SSE chunk parser, citation link formatting, `AnswerCard` grounded vs. rejected calculation states | `cd frontend && npm test` | **6 passed** (2 files) |
 | Frontend lint, typecheck & prod build | Static analysis + TypeScript + Vite | `oxlint`, `tsc -b`, `vite build` | `cd frontend && npx oxlint && npm run typecheck && npm run build` | **0 warnings, 0 errors**; bundle built |
@@ -26,18 +27,18 @@ This report **explicitly separates** deterministic / mock-LLM tests from real-PD
 
 ---
 
-## 2. Backend Automated Test Breakdown (116 tests total: 114 default + 2 opt-in `live_llm`)
+## 2. Backend Automated Test Breakdown (125 tests total: 123 default + 2 opt-in `live_llm`)
 
 | File | Tests | LLM Mode | What is verified |
 |---|---|---|---|
 | `tests/test_financial_tools.py` | 32 | None (pure Python) | Unit parsing (`USD bn`, `$m`, `HK$ million`, `%`, `bps`), `yoy_growth`, `percent_change`, `ratio`, scale conversion warnings, currency mismatch, zero denominator, missing/NaN values, swapped/same periods, negative base, accounting negatives `(6,776)`, currency-in-text detection, Pydantic tool dispatch. |
 | `tests/test_consistency.py` | 3 | None (pure Python) | Stated percentage-change extraction near printed figures and rejection of mismatched calculator inputs (regression test using verbatim HSBC Annual Report p.233 excerpt). |
 | `tests/test_pdf_processing.py` | 22 | None (PyMuPDF) | Page numbering, `join_table_rows()`, whitespace cleanup, metadata detection & overrides, rejection of non-PDF / corrupt / image-only / encrypted PDFs, page-anchored chunking, overlap, **table-header preservation on chunk splits**, upload validation (400 / 413 / 415), filename sanitisation, SHA-256 deduplication. |
-| `tests/test_retrieval_citations.py` | 9 | None (SQLite FTS5 + HashEmbedder) | Safe FTS5 query construction, page accuracy, document scoping, lexical-only & mismatched-embedding fallbacks, invalid `[E#]` removal, snippet alignment, unverified-number flagging. |
-| `tests/test_agent_graph.py` | 16 | **Mock** (`ScriptedChatModel`) + Extractive | Real compiled LangGraph structure & conditional edges, metric lookup (skips `calculate`), calculation path & input grounding, ungrounded calculation rejection, currency-conflict rejection, 1-round retry recovery, 2-round retry bound, missing-year hard override, empty-evidence refusal without LLM call, LLM failure rule fallback, invalid citation downgrade, LLM call budget enforcement, prompt-injection containment, comparison document coverage, no-LLM extractive mode. |
+| `tests/test_retrieval_citations.py` | 10 | None (SQLite FTS5 + HashEmbedder) | Safe FTS5 query construction, page accuracy, document scoping, lexical-only & mismatched-embedding fallbacks, invalid `[E#]` removal, snippet alignment, unverified-number flagging + `%`-formula `100` / punctuation guard. |
+| `tests/test_agent_graph.py` | 22 | **Mock** (`ScriptedChatModel`) + Extractive | Real compiled LangGraph structure & conditional edges, metric lookup, calculation path & grounding, ungrounded/currency-conflict rejection, retry recovery & bounds, missing-year + future-realised-year/quarter overrides, status normalization guard, comparison ratio-gating vs explicit calc, budget enforcement, prompt-injection containment, extractive mode. |
 | `tests/test_api.py` | 14 | Extractive + **Mock** (`ScriptedChatModel`) | `/api/health`, upload / list / get / file serving / delete, duplicate upload, 400 / 415 rejections, corrupt PDF marked `failed`, metadata `PATCH` + reindex, `/api/search`, request validation (422 / 404 / 409), E2E extractive `/api/agent/ask`, E2E mock-LLM SSE `/api/agent/stream`, SSE error propagation. |
-| `tests/test_baselines.py` | 7 | **Mock** (`ScriptedChatModel`) + Extractive | Phase 3 A (`naive_rag`) vs B (`rag_tools`) vs C (`full_agent`) isolation, single-round retrieval & no-calculator invariants for A, calculator grounding in B, token accounting extraction, shared citation post-processing. |
-| `tests/test_eval_suite.py` | 3 | None (pure Python) | Benchmark dataset schema & split balance (60 items, 12 dev / 48 test), deterministic metric & paired-comparison scoring, SVG chart and Markdown report regeneration. |
+| `tests/test_baselines.py` | 8 | **Mock** (`ScriptedChatModel`) + Extractive | Phase 3 A (`naive_rag`) vs B (`rag_tools`) vs C (`full_agent`) isolation, single-round retrieval & no-calculator invariants for A, calculator grounding in B, reported-KPI vs calculation heuristic gating, token accounting, shared citation post-processing. |
+| `tests/test_eval_suite.py` | 4 | None (pure Python) | Benchmark dataset schema & split balance (60 items, 12 dev / 48 test), deterministic metric & paired-comparison scoring, SVG chart/Markdown report regeneration, `compare_runs.py` v1-vs-v2 diffing. |
 | `tests/test_release_config.py` | 4 | None (static config) | Validates `compose.yaml`, `.github/workflows/ci.yml`, `backend/Dockerfile`, `frontend/Dockerfile`, `frontend/nginx.conf`, Linux dependency markers, and empty-string Docker Compose env var normalization in `Settings`. |
 | `tests/test_real_pdfs.py` | 4 | None (**Real PDFs**) | Parses real HSBC Strategic Report 2025 (38 pages) & Standard Chartered FY2025 press release (68 pages); verifies reconstructed HSBC p.16 income-statement rows (`29,907`, `23,131`, `68,274`); verifies verbatim citation snippets against source pages. |
 | `tests/test_live_llm.py` | 2 | **Real LLM** (opt-in `RUN_LIVE_LLM=1`) | End-to-end real-LLM + real HSBC PDF verification of Profit After Tax YoY (`-7.47%`, p.16) and 2012 net-profit refusal. |
@@ -89,26 +90,28 @@ Tested against `http://127.0.0.1:5173` proxying to FastAPI on `:8000`:
 
 ---
 
-## 6. Phase 3 Controlled RAG Benchmark Summary (`live_qwen3_test30`)
+## 6. Phase 3 Controlled RAG Benchmark Summary (`live_qwen3_test30_v2` & v1 → v2 Delta)
 
-Full reproducible tables, Wilson 95% confidence intervals, paired win/loss counts, SVG charts, and case-level error analysis live in [eval/reports/BENCHMARK_REPORT.md](eval/reports/BENCHMARK_REPORT.md) and [eval/reports/ANALYSIS.md](eval/reports/ANALYSIS.md). Raw per-question logs: `eval/results/live_qwen3_test30.jsonl` (90 live LLM runs), `eval/results/live_qwen3_test30_judge.jsonl` (36 judge runs), `eval/results/live_qwen3_dev.jsonl` (36 dev live runs), and `eval/results/dry_run_dev.jsonl` (36 extractive dry-run records).
+Full reproducible tables, Wilson 95% confidence intervals, paired win/loss counts, SVG charts, Before/After diffs, and error analysis live in [eval/reports/BENCHMARK_REPORT.md](eval/reports/BENCHMARK_REPORT.md), [eval/reports/V1_VS_V2_COMPARISON.md](eval/reports/V1_VS_V2_COMPARISON.md), and [eval/reports/ANALYSIS.md](eval/reports/ANALYSIS.md) (frozen v1 archive: [eval/reports/v1/BENCHMARK_REPORT.md](eval/reports/v1/BENCHMARK_REPORT.md)). Raw logs: `live_qwen3_test30.jsonl` (v1, 90 runs) and `live_qwen3_test30_v2.jsonl` (v2, 90 runs).
 
-| Metric Group | Metric (`test` stratified n=30 / system) | A: Naive RAG | B: RAG + Tools | C: Full LangGraph Agent |
+| Metric Group | Metric (`test` stratified n=30 / system, v2) | A: Naive RAG | B: RAG + Tools | C: Full LangGraph Agent (v1 → v2) |
 |---|---|---:|---:|---:|
-| Exact | Calculation Answer Numeric Accuracy | 33.3% (2/6) | **100.0% (6/6)** | **100.0% (6/6)** |
-| Exact | Grounded Python Tool Calculation Accuracy | 0.0% (0/6) | **100.0% (6/6)** | **100.0% (6/6)** |
-| Exact | All Numeric Items Accuracy (FE + FC) | 66.7% (8/12) | **100.0% (12/12)** | **100.0% (12/12)** |
-| Exact | Correct Refusal Rate (`insufficient_evidence`) | 50.0% (3/6) | 66.7% (4/6) | **83.3% (5/6)** |
-| Exact | False Refusal Rate *(lower is better)* | **0.0% (0/24)** | 4.2% (1/24) | 20.8% (5/24) |
-| Exact | Citation Page Hit / Precision | 87.5% / 58.0% | 87.5% / 58.7% | **95.8% / 70.4%** |
+| Exact | Calculation Answer Numeric Accuracy | 33.3% (2/6) | 83.3% (5/6) | **100.0% (6/6)** *(100% → 100%)* |
+| Exact | Grounded Python Tool Calculation Accuracy | 0.0% (0/6) | 66.7% (4/6) | **100.0% (6/6)** *(100% → 100%)* |
+| Exact | All Numeric Items Accuracy (FE + FC) | 66.7% (8/12) | 91.7% (11/12) | **100.0% (12/12)** *(100% → 100%)* |
+| Exact | Correct Refusal Rate (`insufficient_evidence`) | 50.0% (3/6) | **83.3% (5/6)** | **83.3% (5/6)** *(83.3% → 83.3%)* |
+| Exact | False Refusal Rate *(lower is better)* | **0.0% (0/24)** | 20.8% (5/24) | 4.2% (1/24) *(20.8% → 4.2%)* |
+| Exact | Citation Page Hit / Precision | 87.5% / 55.6% | **91.7%** / 60.8% | **91.7% / 61.6%** |
+| Exact | Dual-Document Comparison Citation Rate | 83.3% (5/6) | 66.7% (4/6) | **100.0% (6/6)** *(66.7% → 100%)* |
+| Exact | Unsupported Numeric Claim Rate *(lower is better)* | 25.0% (6/24) | 16.7% (4/24) | **0.0% (0/24)** *(25.0% → 0.0%)* |
 | Retrieval | Evidence Recall@K / Any-Page Hit | 89.6% / 91.7% | 89.6% / 91.7% | **95.8% / 100.0%** |
-| Rule-based | Overall Rule Correctness (95% CI) | 70.0% (52–83%) | 80.0% (63–90%) | **83.3% (66–93%)** |
-| LLM Judge (open-ended n=12) | Pass Rate / Mean Faithfulness (1–5) | 41.7% / 3.50 | 41.7% / 3.50 | 41.7% / 3.08 |
-| System | Median / Mean / P90 Latency (s) | **11.29 / 13.32 / 20.50** | 14.05 / 14.18 / 21.92 | 26.36 / 33.93 / 64.27 |
-| System | Mean LLM Calls / Mean Tokens | **1.00 / 3,105** | 1.30 / 4,256 | 4.77 / 11,847 |
+| Rule-based | Overall Rule Correctness (95% CI) | 70.0% (52–83%) | 83.3% (66–93%) | **96.7% (83–99%)** *(83.3% → 96.7%)* |
+| LLM Judge (open-ended n=12) | Pass Rate / Mean Faithfulness (1–5) | 33.3% / 3.33 | 41.7% / 3.33 | **58.3% / 3.58** *(41.7% → 58.3%)* |
+| System | Median / Mean / P90 Latency (s) | **10.67 / 11.24 / 14.28** | 10.62 / 11.61 / 16.65 | 23.76 / 25.05 / 30.92 |
+| System | Mean LLM Calls / Mean Tokens | **1.00 / 3,105** | 1.20 / 4,002 | 4.53 / 10,178 *(4.77 / 11,847 → 4.53 / 10,178)* |
 | System | Error / Timeout Rate | 0.0% / 0.0% | 0.0% / 0.0% | 0.0% / 0.0% |
 
-*Note on remaining held-out items:* `financial_qa_v1.jsonl` contains 48 held-out `test` items; 30 stratified items (6 per category) plus all 12 `dev` items (42 unique questions, 126 live LLM runs) were executed live within the local GPU budget. The remaining 18 test questions can be appended via `--resume`.
+*Note on remaining held-out items:* `financial_qa_v1.jsonl` contains 48 held-out `test` items; 30 stratified items (6 per category) plus all 12 `dev` items were executed live on `qwen3-8b-8k` across v1 and v2 (216 live runs across `dev` + `test30` v1 + `test30` v2). The remaining 18 test questions can be appended via `--resume`.
 
 ---
 

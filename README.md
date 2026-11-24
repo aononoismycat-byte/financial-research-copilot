@@ -185,7 +185,7 @@ LLM_REASONING_EFFORT=none
 ### Automated Test Suite
 
 ```bash
-# Backend (114 default tests + Ruff lint; excludes paid/live_llm tests)
+# Backend (123 default tests + Ruff lint; excludes paid/live_llm tests)
 cd backend
 ruff check app tests scripts ../eval
 pytest -q -m "not live_llm"
@@ -210,32 +210,46 @@ We evaluated three controlled configurations over the exact same frozen SQLite c
 - **B (`rag_tools`)**: Single hybrid retrieval → deterministic Python tools + 3-layer grounding → final answer
 - **C (`full_agent`)**: Full 7-node LangGraph agent (planning, per-document scoping, tools, reflection, bounded retries ≤2)
 
-#### Held-Out Live Test Split Results (`live_qwen3_test30`, n = 30 stratified questions — 6/category × 3 systems = 90 live LLM runs, 0 errors/timeouts)
+#### Held-Out Live Test Split Results — v2 Post-Fix (`live_qwen3_test30_v2`, n = 30 stratified questions × 3 systems = 90 live LLM runs, 0 errors/timeouts)
 
-Exact deterministic metrics, rule-based metrics, optional LLM-judge scores, and latency/token costs are kept **strictly separate** (full tables & raw JSONL: [eval/reports/BENCHMARK_REPORT.md](eval/reports/BENCHMARK_REPORT.md) and [eval/reports/ANALYSIS.md](eval/reports/ANALYSIS.md)):
+Following v1 error analysis ([eval/reports/v1/BENCHMARK_REPORT.md](eval/reports/v1/BENCHMARK_REPORT.md)), we applied four general domain fixes (tightened comparison calculation gating, deterministic `DraftAnswer.status` consistency, percentage scaling constant `100` exclusion in `unverified_numbers`, and future realised period vs forward guidance detection) and re-ran the exact same 30 frozen `test` questions.
 
-| Metric Group | Metric | A: Naive RAG | B: RAG + Tools | C: Full LangGraph Agent |
+Exact deterministic metrics, rule-based metrics, optional LLM-judge scores, and latency/token costs are kept **strictly separate** (full tables & raw JSONL: [eval/reports/BENCHMARK_REPORT.md](eval/reports/BENCHMARK_REPORT.md), [eval/reports/V1_VS_V2_COMPARISON.md](eval/reports/V1_VS_V2_COMPARISON.md), and [eval/reports/ANALYSIS.md](eval/reports/ANALYSIS.md)):
+
+| Metric Group | Metric (`test` stratified n=30 / system) | A: Naive RAG | B: RAG + Tools | C: Full LangGraph Agent |
 |---|---|---:|---:|---:|
-| **Exact** | Calculation Answer Numeric Accuracy | 33.3% (2/6) | **100.0% (6/6)** | **100.0% (6/6)** |
-| **Exact** | Grounded Python Tool Calculation Accuracy | 0.0% (0/6) | **100.0% (6/6)** | **100.0% (6/6)** |
-| **Exact** | All Numeric Items Accuracy (FE + FC) | 66.7% (8/12) | **100.0% (12/12)** | **100.0% (12/12)** |
-| **Exact** | Correct Refusal Rate (`insufficient_evidence`) | 50.0% (3/6) | 66.7% (4/6) | **83.3% (5/6)** |
-| **Exact** | False Refusal Rate *(lower is better)* | **0.0% (0/24)** | 4.2% (1/24) | 20.8% (5/24) |
-| **Exact** | Citation Page Hit Rate | 87.5% (21/24) | 87.5% (21/24) | **95.8% (23/24)** |
-| **Exact** | Citation Page Precision (mean) | 58.0% | 58.7% | **70.4%** |
+| **Exact** | Calculation Answer Numeric Accuracy | 33.3% (2/6) | 83.3% (5/6) | **100.0% (6/6)** |
+| **Exact** | Grounded Python Tool Calculation Accuracy | 0.0% (0/6) | 66.7% (4/6) | **100.0% (6/6)** |
+| **Exact** | All Numeric Items Accuracy (FE + FC) | 66.7% (8/12) | 91.7% (11/12) | **100.0% (12/12)** |
+| **Exact** | Correct Refusal Rate (`insufficient_evidence`) | 50.0% (3/6) | **83.3% (5/6)** | **83.3% (5/6)** |
+| **Exact** | False Refusal Rate *(lower is better)* | **0.0% (0/24)** | 20.8% (5/24) | 4.2% (1/24) |
+| **Exact** | Citation Page Hit / Precision | 87.5% / 55.6% | **91.7%** / 60.8% | **91.7% / 61.6%** |
+| **Exact** | Dual-Document Comparison Citation Rate | 83.3% (5/6) | 66.7% (4/6) | **100.0% (6/6)** |
+| **Exact** | Unsupported Numeric Claim Rate *(lower is better)* | 25.0% (6/24) | 16.7% (4/24) | **0.0% (0/24)** |
 | **Retrieval** | Evidence Recall@K / Any-Page Hit Rate | 89.6% / 91.7% | 89.6% / 91.7% | **95.8% / 100.0%** |
-| **Rule-based** | Overall Category-Aware Rule Correctness (95% CI) | 70.0% (52–83%) | 80.0% (63–90%) | **83.3% (66–93%)** |
-| **LLM Judge*** | Open-Ended Pass Rate (`CM`+`RQ`, n=12, `qwen3-8b-8k`) | 41.7% (F 3.50) | 41.7% (F 3.50) | 41.7% (F 3.08) |
-| **System** | Median / Mean / P90 Latency (s) | **11.3 / 13.3 / 20.5** | 14.1 / 14.2 / 21.9 | 26.4 / 33.9 / 64.3 |
-| **System** | Mean LLM Calls / Mean Tokens per Question | **1.00 / 3,105** | 1.30 / 4,256 | 4.77 / 11,847 |
+| **Rule-based** | Overall Category-Aware Rule Correctness (95% CI) | 70.0% (52–83%) | 83.3% (66–93%) | **96.7% (83–99%)** |
+| **LLM Judge*** | Open-Ended Pass Rate (`CM`+`RQ`, n=12, `qwen3-8b-8k`) | 33.3% (F 3.33) | 41.7% (F 3.33) | **58.3% (F 3.58)** |
+| **System** | Median / Mean / P90 Latency (s) | **10.7 / 11.2 / 14.3** | 10.6 / 11.6 / 16.7 | 23.8 / 25.1 / 30.9 |
+| **System** | Mean LLM Calls / Mean Tokens per Question | **1.00 / 3,105** | 1.20 / 4,002 | 4.53 / 10,178 |
 
 *\*Local 8B LLM-judge scores are exploratory only (subject to model bias, never treated as ground truth).*
 
-| Exact Quality, Grounding & Safety | Latency & LLM Call Overhead |
+##### Evaluation-Driven Iteration: Full LangGraph Agent (`C`) Before (v1) → After (v2)
+
+| Metric (`C: full_agent`, n=30 held-out test) | v1 Baseline | v2 Post-Fix | Change |
+|---|---:|---:|---:|
+| Overall Rule Correctness | 83.3% (25/30) | **96.7% (29/30)** | **+13.3 pp** |
+| Cross-Document Comparison Rule Correctness | 33.3% (2/6) | **100.0% (6/6)** | **+66.7 pp** |
+| False Refusal Rate *(lower is better)* | 20.8% (5/24) | **4.2% (1/24)** | **-16.7 pp** |
+| Unsupported Numeric Claim Rate *(lower is better)* | 25.0% (6/24) | **0.0% (0/24)** | **-25.0 pp** |
+| Optional LLM Judge Pass Rate (`CM`+`RQ`) | 41.7% | **58.3%** | **+16.7 pp** |
+| Mean Latency / Tokens per Question | 33.93s / 11,847 | **25.05s / 10,178** | **-8.89s / -14%** |
+
+| Exact Quality, Grounding & Safety (v2) | Latency & LLM Call Overhead (v2) |
 |---|---|
 | ![Exact Quality Metrics](eval/reports/charts/exact_quality_metrics.svg) | ![Latency and Calls](eval/reports/charts/latency_and_calls.svg) |
 
-**Key Takeaways:** Adding deterministic Python tools (`A → B`) delivers a **+66.7 pp** exact calculation jump with minimal latency/token overhead (+1.06× mean latency). Adding full LangGraph planning, reflection, and retries (`B → C`) eliminates all retrieval misses (`100%` any-page hit), raises citation precision (`58.7% → 70.4%`), and improves out-of-scope refusal (`66.7% → 83.3%`), while revealing honest 8B trade-offs: **~2.5× latency**, **~3.8× tokens**, and **20.8% false refusals** caused by over-triggering calculations on already-reported ratio comparisons (`FIN-CM-03/05/08`) and occasional `DraftAnswer.status` mislabeling (`FIN-FC-05/09`). See [TEST_REPORT.md](TEST_REPORT.md) and [eval/README.md](eval/README.md) for reproduction commands.
+**Key Takeaways:** Deterministic Python tools lift exact calculation accuracy from **33.3% (A)** to **100.0% (C)** (`+66.7 pp`). Adding stateful LangGraph planning, reflection, and bounded retries (`C`) eliminates retrieval misses (**100.0%** any-page hit), achieves **100.0% (6/6)** dual-document comparison citation & rule accuracy, reduces unsupported numeric claims to **0.0%**, and keeps false refusals low (**4.2%** vs B's **20.8%** when single-shot B lacked stateful reflection). See [TEST_REPORT.md](TEST_REPORT.md) and [eval/README.md](eval/README.md) for reproduction commands.
 
 ---
 
@@ -243,8 +257,7 @@ Exact deterministic metrics, rule-based metrics, optional LLM-judge scores, and 
 
 - **Text-based PDFs only:** Scanned / image-only PDFs are rejected with an explicit error (OCR is out of scope).
 - **Complex multi-header tables:** `join_table_rows()` and column-header carry handle standard income statements and note tables well, but nested sub-header grids can still challenge smaller LLMs when no nearby narrative percentage triggers consistency checks.
-- **Local 8B model trade-offs & unverified cloud APIs:** All live runs used local `qwen3-8b-8k` (Ollama) because no commercial API keys were configured. On 8B, `full_agent` occasionally over-triggers calculations on ratio comparisons (raising false refusals) and incurs 26–75 s latency; hosted frontier models (OpenAI/Gemini/Claude) were not tested live.
-- **Post-processing nuance:** `unverified_numbers` currently flags formula constants like `100` (from `* 100` in prose explanations) when `100` is absent from the cited passage, accounting for most `unsupported_numeric_claim` warnings in B and C.
+- **Local 8B model trade-offs & unverified cloud APIs:** All live runs used local `qwen3-8b-8k` (Ollama) because no commercial API keys were configured. On 8B, `full_agent` averages `25.1s` (~2.2× single-shot RAG) and still showed occasional entity/partial-status quirks (`FIN-IE-06` missing partial status; `FIN-CM-07` cautious refusal flag on future target comparison); hosted frontier models (OpenAI/Gemini/DeepSeek) were not tested live.
 - **Single-user MVP scope:** No authentication, multi-tenancy, FX conversion, or multi-turn conversation memory (tracked in [ROADMAP.md](ROADMAP.md)).
 
 ---

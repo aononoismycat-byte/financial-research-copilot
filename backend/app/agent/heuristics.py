@@ -66,10 +66,98 @@ _YOY_RE = re.compile(r"year[- ]over[- ]year|\byoy\b|y-o-y|prior year|previous ye
 _RATIO_RE = re.compile(r"\bratio\b|\bas a (%|percent(age)?) of\b|\bdivided by\b", re.I)
 _COMPARE_RE = re.compile(r"\b(compare|comparison|versus|vs\.?|between|both|differences?)\b", re.I)
 _QUAL_RE = re.compile(r"\b(risk|risks|strategy|outlook|why|explain|describe|discussion|factors|governance|esg|climate)\b", re.I)
+_REPORTED_RATIO_NAMES_RE = re.compile(
+    r"\b(?:cost[- ]to[- ]income|cost[- ]efficiency|cet ?1|common equity tier ?1|tier ?1|capital|"
+    r"liquidity coverage|net stable funding|leverage|payout|dividend payout|pay|"
+    r"loan[- ]to[- ]deposit|coverage|efficiency)\s+ratios?\b",
+    re.I,
+)
+_EXPLICIT_CALC_RE = re.compile(
+    r"\b(calculate|compute|percentage (?:change|growth|increase|decrease|decline)|"
+    r"percent (?:change|growth|increase|decrease|decline)|in percentage terms|"
+    r"year[- ]over[- ]year|\byoy\b|y-o-y|ratio of\b|as a (?:percentage|percent|%) of\b|"
+    r"divided by\b|proportion of\b|share of\b|"
+    r"compared (?:to|with) (?:the )?(?:prior|previous|last) year)\b",
+    re.I,
+)
+_REFUSAL_PHRASE_RE = re.compile(
+    r"\b(cannot confirm|could not confirm|cannot be confirmed|could not find|"
+    r"not (?:provided|included|available|found|disclosed|mentioned|covered|reported|stated)|"
+    r"does not (?:include|contain|provide|disclose|cover|mention|report)|"
+    r"no (?:relevant )?(?:data|information|evidence|figures?)|insufficient evidence|"
+    r"out of scope|unable to (?:confirm|determine|answer|verify))\b",
+    re.I,
+)
+_FORWARD_ASK_RE = re.compile(
+    r"\b(target|targets|guidance|outlook|forecast|forecasts|expect|expected|expectations|"
+    r"plan|planned|plans|ambition|ambitions|goal|goals|projection|projections|medium[- ]term)\b",
+    re.I,
+)
+_ORDINAL_Q = {"first": 1, "second": 2, "third": 3, "fourth": 4}
+_Q_BEFORE_Y_RE = re.compile(r"\bQ([1-4])[-\s]*((?:19|20)\d{2})\b", re.I)
+_Q_AFTER_NUM_RE = re.compile(r"\b([1-4])Q[-\s]*((?:19|20)\d{2}|\d{2})\b", re.I)
+_Q_ORDINAL_RE = re.compile(r"\b(first|second|third|fourth)\s+quarter(?:\s+of)?\s+((?:19|20)\d{2})\b", re.I)
 
 
 def extract_years(text: str) -> list[int]:
     return sorted({int(y) for y in _YEAR_RE.findall(text or "")})
+
+
+def is_explicit_calculation(question: str) -> bool:
+    """True when the question explicitly asks to compute a derived change, growth or ratio."""
+    stripped = _REPORTED_RATIO_NAMES_RE.sub("", question or "")
+    if _EXPLICIT_CALC_RE.search(stripped):
+        return True
+    if re.search(r"\bhow much did\b.*\b(change|grow|increase|decrease|rise|fall|spend)\b", stripped, re.I):
+        if len(extract_years(stripped)) >= 2 or re.search(r"\b(percentage|percent|%)\b", stripped, re.I):
+            return True
+    return False
+
+
+def has_refusal_phrase(text: str) -> bool:
+    """Detect explicit insufficient-evidence / refusal phrasing in an answer."""
+    return bool(_REFUSAL_PHRASE_RE.search(text or ""))
+
+
+def detect_future_realised_years(question: str, years: list[int], documents: list[dict]) -> list[int]:
+    """Return years requested as realised results that lie strictly after all document fiscal years."""
+    doc_years = [int(d["fiscal_year"]) for d in documents if d.get("fiscal_year")]
+    if not doc_years or _FORWARD_ASK_RE.search(question or ""):
+        return []
+    max_doc_year = max(doc_years)
+    return sorted(y for y in years if y > max_doc_year)
+
+
+def extract_quarters(text: str) -> list[tuple[int, int]]:
+    """Extract (quarter, year) pairs mentioned in text (e.g. Q1 2026, 1Q26, first quarter 2026)."""
+    found: set[tuple[int, int]] = set()
+    for q, y in _Q_BEFORE_Y_RE.findall(text or ""):
+        found.add((int(q), int(y)))
+    for q, y in _Q_AFTER_NUM_RE.findall(text or ""):
+        yr = int(y) if len(y) == 4 else 2000 + int(y)
+        found.add((int(q), yr))
+    for ord_word, y in _Q_ORDINAL_RE.findall(text or ""):
+        found.add((_ORDINAL_Q[ord_word.lower()], int(y)))
+    return sorted(found)
+
+
+def missing_quarters(question: str, texts: list[str]) -> list[str]:
+    """Return formatted quarter labels (e.g. 'Q1 2026') asked for but absent from all evidence."""
+    quarters = extract_quarters(question)
+    if not quarters:
+        return []
+    blob = "\n".join(texts)
+    missing: list[str] = []
+    ord_names = {1: "first", 2: "second", 3: "third", 4: "fourth"}
+    for q, y in quarters:
+        yy = f"{y % 100:02d}"
+        pat = re.compile(
+            rf"\b(?:Q{q}[-\s]*{y}|{q}Q[-\s]*(?:{y}|{yy})|{ord_names[q]}\s+quarter(?:\s+of)?\s+{y})\b",
+            re.I,
+        )
+        if not pat.search(blob):
+            missing.append(f"Q{q} {y}")
+    return missing
 
 
 def detect_metrics(text: str) -> list[str]:
@@ -97,11 +185,16 @@ def heuristic_analysis(question: str, documents: list[dict]) -> QuestionAnalysis
     metrics = detect_metrics(question)
     years = extract_years(question)
     companies = match_companies(question, documents)
-    needs_calc = bool(_CALC_RE.search(question)) and not _QUAL_RE.search(question)
+    stripped = _REPORTED_RATIO_NAMES_RE.sub("", question or "")
+    is_compare = bool(_COMPARE_RE.search(question)) and (len(companies) > 1 or len(documents) > 1)
+    if is_compare:
+        needs_calc = is_explicit_calculation(question)
+    else:
+        needs_calc = bool(_CALC_RE.search(stripped)) and not _QUAL_RE.search(question)
     calc_type = "none"
     if needs_calc:
-        calc_type = "ratio" if _RATIO_RE.search(question) else ("yoy_growth" if _YOY_RE.search(question) else "percent_change")
-    if _COMPARE_RE.search(question) and (len(companies) > 1 or len(documents) > 1):
+        calc_type = "ratio" if _RATIO_RE.search(stripped) else ("yoy_growth" if _YOY_RE.search(stripped) else "percent_change")
+    if is_compare:
         intent = "comparison"
     elif needs_calc:
         intent = "calculation"

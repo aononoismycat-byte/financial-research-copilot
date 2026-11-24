@@ -21,7 +21,9 @@ Available documents:
 Rules:
 - intent: metric_lookup (a single reported figure), calculation (growth, change, ratio between \
 figures), qualitative (risks, strategy, narrative), comparison (two or more companies/documents), other.
-- needs_calculation is true only if the user asks for a change, growth, difference or ratio.
+- needs_calculation: true ONLY when the user explicitly asks to compute a derived change, growth or \
+ratio from raw figures. Set needs_calculation=false and calculation_type="none" when looking up or \
+comparing already-reported KPIs or ratios (e.g. RoTE, CET1 ratio, cost-to-income ratio, NIM, reported growth).
 - calculation_type: yoy_growth for year-over-year change, percent_change for other relative changes, \
 ratio for "X to Y" / "X as % of Y", none otherwise.
 - years: only fiscal years that the question mentions or clearly implies. For "year over year" \
@@ -74,7 +76,9 @@ REFLECT_SYSTEM = """You review whether retrieved evidence is sufficient to answe
 
 Check:
 1. Did we find the relevant financial data or narrative?
-2. Does the evidence belong to the right company and fiscal year?
+2. Does the evidence belong to the right company and fiscal year? Note: forward-looking targets or \
+guidance for a future year (e.g. 2026 targets in a 2025 report) do NOT satisfy a question asking \
+for actual/realised results in that future year or quarter.
 3. Are there conflicting figures between evidence items?
 4. If a calculation was required, did it succeed with grounded inputs?
 5. Can the evidence reliably support a final conclusion?
@@ -89,13 +93,19 @@ ANSWER_SYSTEM = """You are a financial research copilot writing the final answer
 Rules (strict):
 - Base every statement ONLY on the evidence and the calculation results provided. Never use \
 outside knowledge or memory.
+- For multi-company comparisons, check each <evidence> tag's company/document attribute before \
+assigning any figure so one company's numbers are never attributed to another.
 - Cite every key fact with evidence ids in square brackets, e.g. [E2] or [E1][E4]. Only cite ids \
 that exist.
 - Copy figures exactly as they appear in the evidence (with units and periods).
 - For calculations, use ONLY the results produced by the calculator tools; never compute numbers \
 yourself.
-- If the evidence does not establish the answer, set status to insufficient_evidence and say clearly \
-what could not be confirmed. Use partial if only part of the question is answered.
+- Never treat forward-looking targets/guidance or prior-year figures as actual realised results for \
+a missing future year/quarter; if realised figures for the requested period are absent, set status to \
+insufficient_evidence and explain why.
+- status: set answered when the evidence and/or grounded calculation establish the answer; partial \
+if only part of the question is answered; insufficient_evidence ONLY when the evidence does not \
+establish the answer.
 - direct_answer: 1-3 sentences. analysis: concise, at most ~6 bullet points. uncertainty: caveats."""
 
 NAIVE_RAG_SYSTEM = """You are a financial document Q&A assistant.

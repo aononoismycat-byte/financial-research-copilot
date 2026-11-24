@@ -12,6 +12,7 @@ REPO = Path(__file__).resolve().parents[2]
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
+from eval.compare_runs import compare_runs  # noqa: E402
 from eval.generate_report import build_report  # noqa: E402
 from eval.metrics import aggregate_system, paired_comparison, score_record, wilson_ci  # noqa: E402
 from eval.verify_dataset import DATASET_PATH, SAMPLES_DIR, verify_dataset  # noqa: E402
@@ -158,3 +159,56 @@ def test_metrics_scoring_and_regeneration(tmp_path):
     assert (out_dir / "BENCHMARK_REPORT.md").exists()
     assert (out_dir / "summary.json").exists()
     assert (out_dir / "charts" / "exact_quality_metrics.svg").exists()
+
+
+def test_compare_runs_generates_before_after_diff(tmp_path):
+    item = {
+        "id": "T-FC-1",
+        "split": "test",
+        "category": "financial_calculation",
+        "question": "How did PAT change?",
+        "reference_answer": "-7.47%",
+        "expect_refusal": False,
+        "evidence": [{"document": "hsbc.pdf", "page": 16, "quote": "Profit after tax | 23,131 | 24,999"}],
+        "expected_numeric": {"value": -7.4723, "unit": "%", "tolerance_abs": 0.15, "tolerance_rel": 0.02, "also_accept_abs_sign": True},
+        "key_points": [],
+        "difficulty": "easy",
+    }
+    v1_rec = {
+        "question_id": "T-FC-1",
+        "system": "full_agent",
+        "evidence": [{"document_name": "hsbc.pdf", "page": 16}],
+        "retrieval_rounds": 1,
+        "retrieval_latency_s": 0.05,
+        "total_latency_s": 25.0,
+        "llm_calls": 5,
+        "total_tokens": 9000,
+        "answer": {
+            "status": "insufficient_evidence",
+            "direct_answer": "PAT changed by -7.47%.",
+            "answer_markdown": "**Answer.** PAT changed by -7.47%.",
+            "citations": [{"evidence_id": "E1", "document_name": "hsbc.pdf", "page": 16}],
+            "calculations": [{"ok": True, "grounded": True, "value": -7.4723}],
+            "warnings": ["Figures not found verbatim in evidence or calculator output (verify manually): 100,"],
+        },
+    }
+    v2_rec = {
+        **v1_rec,
+        "total_latency_s": 18.0,
+        "answer": {
+            **v1_rec["answer"],
+            "status": "answered",
+            "warnings": [],
+        },
+    }
+    ds_file = tmp_path / "ds.jsonl"
+    ds_file.write_text(json.dumps(item) + "\n", encoding="utf-8")
+    f1, f2 = tmp_path / "v1.jsonl", tmp_path / "v2.jsonl"
+    f1.write_text(json.dumps(v1_rec) + "\n", encoding="utf-8")
+    f2.write_text(json.dumps(v2_rec) + "\n", encoding="utf-8")
+    out_md = tmp_path / "comp.md"
+    res = compare_runs(ds_file, f1, f2, out_md)
+    txt = out_md.read_text(encoding="utf-8")
+    assert res["common_questions"] == 1
+    assert "Full LangGraph Agent — Before (v1) vs After (v2)" in txt
+    assert "insufficient_evidence->answered" in txt

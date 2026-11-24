@@ -306,3 +306,109 @@ def test_graph_structure_has_conditional_edges(db, settings):
     assert ("reflect", "refine_queries") in conditional
     assert ("refine_queries", "retrieve_evidence") in conditional
     assert ("retrieve_evidence", "calculate") in conditional
+
+
+# ---------------------------------------------------------------- v2 regression tests
+
+
+def test_comparison_of_reported_ratios_does_not_trigger_calculation(db, settings, acme):
+    agent, chat = make_agent(db, settings, [
+        analysis(intent="comparison", metrics=["cost efficiency", "cet1"], needs_calculation=True, calculation_type="ratio"),
+        plan("liquidity coverage ratio 2025"),
+        reflect(True),
+        answer_citing("138%", text="LCR was 138%"),
+    ])
+    state = agent.run("Compare the cost-to-income ratios and CET1 ratios of Acme and Beta in 2025.", [acme])
+    assert state["analysis"].needs_calculation is False
+    assert state["analysis"].calculation_type == "none"
+    assert "calculate" not in nodes(state)
+    assert state["final"].status == "answered" and not chat.script
+
+
+def test_comparison_with_explicit_calc_keeps_calculation(db, settings, acme):
+    def calc(messages):
+        eid = eid_with(messages, "12,500")
+        return tool_msg("yoy_growth", {
+            "metric": "Profit before tax", "current_value": 12500, "current_unit": "$m", "current_period": "FY2025",
+            "prior_value": 11000, "prior_unit": "$m", "prior_period": "FY2024", "evidence_ids": [eid]})
+
+    agent, _ = make_agent(db, settings, [
+        analysis(intent="comparison", years=[2024, 2025], needs_calculation=True, calculation_type="yoy_growth"),
+        plan("profit before tax 2024 2025"),
+        calc,
+        reflect(True),
+        answer_citing("12,500", text="Acme's YoY growth was +13.64%"),
+    ])
+    state = agent.run("Calculate and compare the year-over-year percentage change in profit before tax from 2024 to 2025.", [acme])
+    assert state["analysis"].needs_calculation is True
+    assert "calculate" in nodes(state)
+    assert state["final"].calculations and state["final"].calculations[0].grounded
+
+
+def test_status_normalized_when_reflection_sufficient_and_answer_assertive(db, settings, acme):
+    mislabeled = tool_msg("DraftAnswer", {
+        "status": "insufficient_evidence",
+        "direct_answer": "Acme's profit before tax was $12.5bn in 2025 [E1].",
+        "analysis": "- Reported profit before tax was $12,500m [E1].",
+        "uncertainty": "",
+    })
+    agent, _ = make_agent(db, settings, [
+        analysis(), plan("profit before tax 2025"), reflect(True), mislabeled,
+    ])
+    final = agent.run("What was Acme's profit before tax in 2025?", [acme])["final"]
+    assert final.status == "answered"
+    assert final.citations
+
+
+def test_status_preserved_when_direct_answer_is_refusal(db, settings, acme):
+    refusal = tool_msg("DraftAnswer", {
+        "status": "insufficient_evidence",
+        "direct_answer": "The evidence does not include figures for Beta Bank [E1].",
+        "analysis": "- Only Acme figures were retrieved [E1].",
+        "uncertainty": "",
+    })
+    agent, _ = make_agent(db, settings, [
+        analysis(companies=["Beta"]), plan("Beta Bank profit 2025"), reflect(True), refusal,
+    ])
+    final = agent.run("What was Beta Bank's profit in 2025?", [acme])["final"]
+    assert final.status == "insufficient_evidence"
+
+
+def test_future_realised_year_and_missing_quarter_trigger_hard_gap(db, settings, ingest):
+    # Even if an annual report mentions "2026" as a forward target/outlook, asking for
+    # realised Q1 2026 results must be flagged as insufficient_evidence.
+    doc = catalog(ingest(make_pdf([
+        "Acme Bank plc Annual Report 2025. Target return on equity for 2026 is >15%. 2025 revenue was $20bn."
+    ] * 4), name="acme-outlook-2025.pdf"))
+    overconfident = tool_msg("DraftAnswer", {
+        "status": "answered",
+        "direct_answer": "Acme's Q1 2026 target ROE is 15% [E1].",
+        "analysis": "",
+        "uncertainty": "",
+    })
+    agent, _ = make_agent(db, settings, [
+        analysis(intent="metric_lookup", years=[2026], metrics=["revenue"]),
+        plan("Q1 2026 revenue"),
+        reflect(True),
+        overconfident,
+    ])
+    state = agent.run("What was Acme's actual realised Q1 2026 revenue?", [doc])
+    assert state["reflection"].is_sufficient is False
+    assert "future year(s) 2026" in state["reflection"].knowledge_gap
+    assert "Q1 2026" in state["reflection"].knowledge_gap
+    assert state["final"].status == "insufficient_evidence"
+
+
+def test_future_target_guidance_question_is_allowed(db, settings, ingest):
+    doc = catalog(ingest(make_pdf([
+        "Acme Bank plc Annual Report 2025. Management targets RoTE above 15% in 2026 and flat costs in 2026."
+    ] * 4), name="acme-targets-2025.pdf"))
+    agent, _ = make_agent(db, settings, [
+        analysis(intent="metric_lookup", years=[2026], metrics=["return on tangible equity"]),
+        plan("2026 target RoTE"),
+        reflect(True),
+        answer_citing("above 15%", text="Acme targets RoTE above 15% in 2026"),
+    ])
+    state = agent.run("What is Acme's target RoTE for 2026?", [doc])
+    assert state["reflection"].is_sufficient is True
+    assert state["final"].status == "answered"

@@ -69,6 +69,13 @@ python eval/generate_report.py \
 python eval/judge.py \
   --results eval/results/live_qwen3_test.jsonl \
   --out eval/results/live_qwen3_test_judge.jsonl
+# 6. Compare v1 vs v2 runs deterministically (Before / After / Delta)
+python eval/compare_runs.py \
+  --v1-results eval/results/live_qwen3_test30.jsonl \
+  --v2-results eval/results/live_qwen3_test30_v2.jsonl \
+  --v1-judge eval/results/live_qwen3_test30_judge.jsonl \
+  --v2-judge eval/results/live_qwen3_test30_v2_judge.jsonl \
+  --out eval/reports/V1_VS_V2_COMPARISON.md
 ```
 
 ## Directory Layout
@@ -76,5 +83,5 @@ python eval/judge.py \
 - `eval/dataset/` — `build_dataset.py`, frozen `financial_qa_v1.jsonl`
 - `eval/baselines/` — `systems.py` (re-exporting A/B/C from `backend/app/agent/baselines.py`)
 - `eval/results/` — raw per-question JSONL outputs & manifests (`dry_run_*` separated from `live_*`)
-- `eval/reports/` — `BENCHMARK_REPORT.md`, `ANALYSIS.md`, `summary.json`, and `charts/*.svg`
-- `eval/verify_dataset.py`, `eval/metrics.py`, `eval/plot_results.py`, `eval/generate_report.py`, `eval/run_benchmark.py`, `eval/judge.py`
+- `eval/reports/` — `BENCHMARK_REPORT.md`, `ANALYSIS.md`, `V1_VS_V2_COMPARISON.md`, `summary.json`, `charts/*.svg`, and archived `v1/` baseline
+- `eval/verify_dataset.py`, `eval/metrics.py`, `eval/plot_results.py`, `eval/generate_report.py`, `eval/compare_runs.py`, `eval/run_benchmark.py`, `eval/judge.py`

@@ -70,3 +70,12 @@ Chronological record of the build (2026-11-23, Windows 11 laptop, i5-13500HX, 16
   2. `live_qwen3_dev` (`qwen3-8b-8k`, 36 live runs → Rule correctness A `66.7%`, B `91.7%`, C `100.0%`).
   3. `live_qwen3_test30` (`qwen3-8b-8k`, 30 stratified held-out `test` items × 3 systems = 90 live runs + 36 optional LLM-judge runs → `eval/reports/BENCHMARK_REPORT.md` & `eval/reports/ANALYSIS.md`).
 - Updated `README.md` (12-section portfolio layout), `ARCHITECTURE.md`, `TEST_REPORT.md`, and verified all backend/frontend tests, linters, builds, and repo hygiene before local commit.
+
+## 6. Phase 3 v1 → v2 Evaluation-Driven Iteration (`2026-11-24`)
+- Preserved frozen v1 reports in `eval/reports/v1/` and added deterministic comparison tool `eval/compare_runs.py`.
+- Implemented 4 general domain fixes targeting every root cause surfaced in v1:
+  - **#19 (Comparison ratio queries triggering false calculations):** Added reported KPI ratio stripping + `is_explicit_calculation()` gate in `heuristics.py` and `graph.py` Node A, plus guidance in `ANALYZE_SYSTEM`.
+  - **#20 (Assertive answers mislabeled `insufficient_evidence`):** Normalized `DraftAnswer.status` in `graph.py` `_compose()` only when `reflection.is_sufficient`, grounded citations exist, no ungrounded calculations remain, and `has_refusal_phrase(direct)` is False (guarded by regression tests).
+  - **#21 (`* 100` formula scaling constant flagged in `unverified_numbers`):** Updated regex to strip trailing punctuation and skip literal `100` when syntactically a percentage scaling constant (`* 100` / `× 100` / `100%`).
+  - **#22 (Forward guidance confused for future realised periods):** Added `detect_future_realised_years()` and `missing_quarters()` hard gaps in `reflect` / `_compose` + `REFLECT_SYSTEM` / `ANSWER_SYSTEM` guidance (`FIN-IE-04` Q1 2026 fixed while keeping 2026 target/guidance asks allowed).
+- Re-ran the exact same 30 held-out `test` questions (`live_qwen3_test30_v2`, 90 live runs + 36 judge runs on `qwen3-8b-8k`, 0 errors/timeouts): `full_agent` rule correctness improved **83.3% → 96.7%** (+13.3 pp), cross-document comparisons **33.3% → 100.0%** (+66.7 pp), false refusals **20.8% → 4.2%** (-16.7 pp), unsupported numeric claims **25.0% → 0.0%**, LLM Judge pass rate **41.7% → 58.3%**, and mean latency **33.93s → 25.05s**. Full diff saved to `eval/reports/V1_VS_V2_COMPARISON.md`.

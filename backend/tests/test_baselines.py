@@ -128,3 +128,16 @@ def test_all_three_systems_run_in_extractive_mode(db, settings, acme, sys_id):
     assert res.llm_calls == 0
     assert res.prompt_tokens is None
     assert res.evidence and res.answer.citations
+
+
+def test_heuristic_comparison_of_reported_kpis_vs_explicit_calculation():
+    from app.agent import heuristics
+
+    docs = [{"id": "d1", "company": "Bank A"}, {"id": "d2", "company": "Bank B"}]
+    a1 = heuristics.heuristic_analysis(
+        "Compare the cost-to-income ratios and Wealth growth reported by Bank A and Bank B in 2025.", docs
+    )
+    assert a1.intent == "comparison" and a1.needs_calculation is False and a1.calculation_type == "none"
+
+    a2 = heuristics.heuristic_analysis("Calculate the YoY growth in profit before tax from 2024 to 2025.", docs[:1])
+    assert a2.needs_calculation is True and a2.calculation_type == "yoy_growth"

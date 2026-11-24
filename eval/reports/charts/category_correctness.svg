@@ -31,18 +31,18 @@
 <text x="141.2" y="380.0" font-size="11" fill="#334155" text-anchor="middle">Extraction</text>
 <rect x="240.6" y="263.4" width="34.0" height="84.6" rx="3" fill="#94a3b8"/>
 <text x="257.6" y="258.4" font-size="10" font-weight="600" fill="#1e293b" text-anchor="middle">33%</text>
-<rect x="278.6" y="94.0" width="34.0" height="254.0" rx="3" fill="#3b82f6"/>
-<text x="295.6" y="89.0" font-size="10" font-weight="600" fill="#1e293b" text-anchor="middle">100%</text>
+<rect x="278.6" y="136.4" width="34.0" height="211.6" rx="3" fill="#3b82f6"/>
+<text x="295.6" y="131.4" font-size="10" font-weight="600" fill="#1e293b" text-anchor="middle">83%</text>
 <rect x="316.6" y="94.0" width="34.0" height="254.0" rx="3" fill="#10b981"/>
 <text x="333.6" y="89.0" font-size="10" font-weight="600" fill="#1e293b" text-anchor="middle">100%</text>
 <text x="295.6" y="366.0" font-size="11" fill="#334155" text-anchor="middle">Financial</text>
 <text x="295.6" y="380.0" font-size="11" fill="#334155" text-anchor="middle">Calculation</text>
 <rect x="395.0" y="136.4" width="34.0" height="211.6" rx="3" fill="#94a3b8"/>
 <text x="412.0" y="131.4" font-size="10" font-weight="600" fill="#1e293b" text-anchor="middle">83%</text>
-<rect x="433.0" y="221.0" width="34.0" height="127.0" rx="3" fill="#3b82f6"/>
-<text x="450.0" y="216.0" font-size="10" font-weight="600" fill="#1e293b" text-anchor="middle">50%</text>
-<rect x="471.0" y="263.4" width="34.0" height="84.6" rx="3" fill="#10b981"/>
-<text x="488.0" y="258.4" font-size="10" font-weight="600" fill="#1e293b" text-anchor="middle">33%</text>
+<rect x="433.0" y="178.6" width="34.0" height="169.4" rx="3" fill="#3b82f6"/>
+<text x="450.0" y="173.6" font-size="10" font-weight="600" fill="#1e293b" text-anchor="middle">67%</text>
+<rect x="471.0" y="94.0" width="34.0" height="254.0" rx="3" fill="#10b981"/>
+<text x="488.0" y="89.0" font-size="10" font-weight="600" fill="#1e293b" text-anchor="middle">100%</text>
 <text x="450.0" y="366.0" font-size="11" fill="#334155" text-anchor="middle">Cross-Doc</text>
 <text x="450.0" y="380.0" font-size="11" fill="#334155" text-anchor="middle">Comparison</text>
 <rect x="549.4" y="136.4" width="34.0" height="211.6" rx="3" fill="#94a3b8"/>
@@ -55,8 +55,8 @@
 <text x="604.4" y="380.0" font-size="11" fill="#334155" text-anchor="middle">Qualitative</text>
 <rect x="703.8" y="221.0" width="34.0" height="127.0" rx="3" fill="#94a3b8"/>
 <text x="720.8" y="216.0" font-size="10" font-weight="600" fill="#1e293b" text-anchor="middle">50%</text>
-<rect x="741.8" y="178.6" width="34.0" height="169.4" rx="3" fill="#3b82f6"/>
-<text x="758.8" y="173.6" font-size="10" font-weight="600" fill="#1e293b" text-anchor="middle">67%</text>
+<rect x="741.8" y="136.4" width="34.0" height="211.6" rx="3" fill="#3b82f6"/>
+<text x="758.8" y="131.4" font-size="10" font-weight="600" fill="#1e293b" text-anchor="middle">83%</text>
 <rect x="779.8" y="136.4" width="34.0" height="211.6" rx="3" fill="#10b981"/>
 <text x="796.8" y="131.4" font-size="10" font-weight="600" fill="#1e293b" text-anchor="middle">83%</text>
 <text x="758.8" y="366.0" font-size="11" fill="#334155" text-anchor="middle">Insufficient</text>

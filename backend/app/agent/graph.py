@@ -138,6 +138,9 @@ class ResearchAgent:
             analysis.calculation_type = "yoy_growth" if len(years) >= 2 else "percent_change"
         if analysis.calculation_type == "yoy_growth" and len(years) == 1:
             years = [years[0] - 1, years[0]]
+        if analysis.intent == "comparison" and analysis.needs_calculation and not heuristics.is_explicit_calculation(question):
+            analysis.needs_calculation = False
+            analysis.calculation_type = "none"
         analysis.years = years
         if not analysis.metrics:
             analysis.metrics = heuristics.detect_metrics(question)
@@ -351,6 +354,17 @@ class ResearchAgent:
         _, missing_years = heuristics.coverage(analysis, [e.text for e in evidence])
         if missing_years:
             hard_gaps.append(f"no evidence mentions year(s) {', '.join(map(str, missing_years))}")
+        future_realised = heuristics.detect_future_realised_years(state["question"], analysis.years, state.get("documents", []))
+        if future_realised:
+            doc_years = [int(d["fiscal_year"]) for d in state.get("documents", []) if d.get("fiscal_year")]
+            max_fy = max(doc_years)
+            hard_gaps.append(
+                f"selected report(s) only cover up to FY{max_fy} and cannot confirm actual/realised results "
+                f"for future year(s) {', '.join(map(str, future_realised))}"
+            )
+        miss_q = heuristics.missing_quarters(state["question"], [e.text for e in evidence])
+        if miss_q:
+            hard_gaps.append(f"no evidence mentions requested quarter(s) {', '.join(miss_q)}")
 
         calls = 0
         if evidence and self._budget_left(state):
@@ -367,7 +381,7 @@ class ResearchAgent:
         if hard_gaps:
             result.is_sufficient = False
             result.knowledge_gap = "; ".join(filter(None, [result.knowledge_gap, *hard_gaps]))
-        if not result.is_sufficient and not result.follow_up_queries:
+        if not result.is_sufficient and not result.follow_up_queries and not future_realised:
             result.follow_up_queries = heuristics.fallback_followups(analysis, issued)
         result.follow_up_queries = result.follow_up_queries[:3]
 
@@ -395,7 +409,8 @@ class ResearchAgent:
         analysis: QuestionAnalysis = state["analysis"]
         issued_low = {q.lower().strip() for q in state.get("queries_issued", [])}
         queries = [q.strip()[:300] for q in reflection.follow_up_queries if q and q.lower().strip() not in issued_low]
-        if not queries:
+        future_realised = heuristics.detect_future_realised_years(state["question"], analysis.years, state.get("documents", []))
+        if not queries and not future_realised:
             queries = heuristics.fallback_followups(analysis, list(issued_low))
         queries = list(dict.fromkeys(queries))[:3]
         tasks = [SearchTask(query=q, rationale=f"retry: {reflection.knowledge_gap[:120]}") for q in queries]
@@ -458,13 +473,31 @@ class ResearchAgent:
         cited = list(dict.fromkeys(ids1 + ids2))
         if bad1 or bad2:
             warnings.append(f"Removed citations to non-existent evidence: {', '.join(sorted(set(bad1 + bad2)))}")
+        ok_calcs = [c for c in calcs if c.ok and c.grounded]
+        all_text = "\n".join([direct, analysis] + [f"[{e}]" for c in ok_calcs for e in c.evidence_ids])
+        _, all_ids, _ = validate_citations(all_text, evidence)
+
         status = draft.status
-        if status == "answered" and not cited:
+        if (
+            status == "insufficient_evidence"
+            and reflection is not None
+            and reflection.is_sufficient
+            and all_ids
+            and direct
+            and not heuristics.has_refusal_phrase(direct)
+            and not any(c.ok and not c.grounded for c in calcs)
+        ):
+            status = "answered"
+
+        if status == "answered" and not cited and not ok_calcs:
             status = "partial"
             warnings.append("The answer contained no valid citations; treat it as unverified.")
         if reflection and not reflection.is_sufficient:
-            limitations.append(f"Evidence review flagged gaps: {reflection.knowledge_gap or 'insufficient evidence'}")
-            if status == "answered":
+            gap = reflection.knowledge_gap or "insufficient evidence"
+            limitations.append(f"Evidence review flagged gaps: {gap}")
+            if "cannot confirm actual/realised results for future year(s)" in gap or "no evidence mentions requested quarter(s)" in gap:
+                status = "insufficient_evidence"
+            elif status == "answered":
                 status = "partial"
         if draft.uncertainty:
             limitations.append(draft.uncertainty.strip())
@@ -481,7 +514,6 @@ class ResearchAgent:
                 )
 
         md = [f"**Answer.** {direct}"]
-        ok_calcs = [c for c in calcs if c.ok and c.grounded]
         if ok_calcs:
             md.append("\n**Calculations (deterministic Python tools)**")
             for c in ok_calcs:
@@ -500,8 +532,6 @@ class ResearchAgent:
             md.append(f"\n**Analysis**\n{analysis}")
         if limitations:
             md.append("\n**Limitations**\n" + "\n".join(f"- {x}" for x in limitations))
-        all_text = "\n".join([direct, analysis] + [f"[{e}]" for c in ok_calcs for e in c.evidence_ids])
-        _, all_ids, _ = validate_citations(all_text, evidence)
         citations = build_citations(f"{direct}\n{analysis}", all_ids, evidence)
         return FinalAnswer(
             status=status, answer_markdown="\n".join(md), direct_answer=direct, analysis=analysis,

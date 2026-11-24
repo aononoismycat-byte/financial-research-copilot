@@ -86,3 +86,13 @@ def test_unverified_numbers_flags_hallucinated_figures():
                              inputs=[MetricInput(value=29907, unit="$m", period="2025")])
     assert unverified_numbers("PBT was 29,907 in 2025, down 7.43% [E1]", ev, [calc]) == []
     assert unverified_numbers("PBT was 31,000 [E1], down 7.4%", ev, [calc]) == ["31,000"]
+
+
+def test_unverified_numbers_ignores_percentage_formula_100_and_strips_commas():
+    ev = [_ev(1, "Revenue | 68,274 | 65,854")]
+    calc = CalculationResult(tool="yoy_growth", ok=True, value=3.674796, display="+3.67% YoY",
+                             inputs=[MetricInput(value=68274, unit="$m", period="2025"),
+                                     MetricInput(value=65854, unit="$m", period="2024")])
+    assert unverified_numbers("((68,274 - 65,854) / 65,854) * 100 = +3.67% [E1]", ev, [calc]) == []
+    assert unverified_numbers("Revenue grew by 3.67% (100% grounded, × 100) [E1]", ev, [calc]) == []
+    assert unverified_numbers("Costs rose by $100m or 31,000, [E1]", ev, [calc]) == ["100", "31,000"]

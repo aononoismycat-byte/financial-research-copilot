@@ -93,13 +93,20 @@ def unverified_numbers(answer_text: str, evidence: list[Evidence], calcs: list[C
                 known.append(abs(i.value))
     known_set = known
     out: list[str] = []
-    for tok in re.findall(r"-?\d[\d,]*\.?\d*", text):
+    for m in re.finditer(r"-?\d+(?:,\d{3})*(?:\.\d+)?", text):
+        tok = m.group(0)
         try:
-            v = abs(float(tok.replace(",", "").rstrip(".")))
+            v = abs(float(tok.replace(",", "")))
         except ValueError:
             continue
         if v.is_integer() and (1900 <= v <= 2100 or v < 10):
             continue  # years and small counts ("3 risks")
+        # Ignore literal percentage scaling factor 100 in formulas ("* 100", "× 100", "100%"),
+        # while still flagging monetary or basis-point figures like "$100m" or "100 bps".
+        left = text[max(0, m.start() - 12):m.start()]
+        right = text[m.end():m.end() + 4]
+        if v == 100.0 and (re.search(r"(?:[*×]|(?:\b[xX]|\btimes|\bby))\s*$", left) or right.startswith("%")):
+            continue
         if not any(math.isclose(v, k, rel_tol=1e-9, abs_tol=1e-9) for k in known_set):
-            out.append(tok.rstrip("."))
+            out.append(tok)
     return list(dict.fromkeys(out))
