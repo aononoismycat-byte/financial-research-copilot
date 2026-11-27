@@ -1,6 +1,33 @@
 # Financial Research Copilot
 
-**An auditable, LangGraph-orchestrated financial document research agent** that turns raw corporate annual reports (PDF) into page-cited analysis, deterministic Python financial calculations, and honest refusals when evidence is missing. Built with **LangGraph · FastAPI · React/TypeScript · SQLite FTS5 + local ONNX embeddings · PyMuPDF**, packaged for Docker/Nginx deployment with GitHub Actions CI and a reproducible 60-question A/B/C RAG benchmark.
+<p align="left">
+  <strong>English</strong> | <a href="README_CN.md">简体中文</a>
+</p>
+
+<!-- Uncomment after pushing to GitHub (replace <owner>/<repo>):
+[![CI](https://github.com/<owner>/<repo>/actions/workflows/ci.yml/badge.svg)](https://github.com/<owner>/<repo>/actions/workflows/ci.yml)
+-->
+![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-REST%20%2B%20SSE-009688?logo=fastapi&logoColor=white)
+![LangGraph](https://img.shields.io/badge/LangGraph-1.x%20StateGraph-1C3C3C)
+![React](https://img.shields.io/badge/React-19%20%2B%20TypeScript-61DAFB?logo=react&logoColor=000000)
+![Docker](https://img.shields.io/badge/Docker-Compose%20%2B%20Nginx-2496ED?logo=docker&logoColor=white)
+![Tests](https://img.shields.io/badge/Automated%20Tests-129%20Passing-2EA44F)
+![CI](https://img.shields.io/badge/CI-GitHub%20Actions-2088FF?logo=githubactions&logoColor=white)
+![License](https://img.shields.io/badge/License-MIT%20(PyMuPDF%20AGPL--3.0)-yellow)
+
+**An auditable, LangGraph-orchestrated financial document research agent** that turns raw corporate annual reports (PDF) into page-cited analysis, deterministic Python financial calculations, and honest refusals when evidence is missing. Built with **LangGraph · FastAPI · React/TypeScript · SQLite FTS5 + local ONNX embeddings · PyMuPDF**, packaged for private Docker/Nginx deployment with GitHub Actions CI and a reproducible 60-question A/B/C RAG benchmark.
+
+### Key Highlights (Verified Results)
+
+| Dimension | Verified Result (Real Public Annual Reports — HSBC & Standard Chartered FY2025) |
+|---|---|
+| **Overall Accuracy vs Naive RAG** | **96.7% (29/30)** rule correctness on 30 frozen held-out test questions vs **70.0% (21/30)** for single-shot Naive RAG (**+26.7 pp**, local `qwen3-8b-8k`, 0 runtime errors) |
+| **Deterministic Calculation & Grounding** | **100.0% (6/6)** calculation numeric & grounded Python tool accuracy vs **33.3% (2/6)** for Naive RAG; **0.0%** unsupported numeric claim warnings |
+| **Eval-Driven Closed Loop (`v1 → v2`)** | 4 general fixes diagnosed from v1 lifted cross-doc comparison **33.3% → 100.0%**, cut false refusals **20.8% → 4.2%**, raised open-ended LLM-Judge pass rate **41.7% → 58.3%**, and cut mean latency **-26%** (`33.9s → 25.1s`) — [Full v1 vs v2 Diff](eval/reports/V1_VS_V2_COMPARISON.md) |
+| **Engineering & Release Readiness** | **129 automated tests** (`123` default backend pytest + `6` Vitest + `2` opt-in live-LLM tests), **60** PDF-verified benchmark questions (`137` verbatim quotes), multi-stage Docker/Nginx Compose, and GitHub Actions CI |
+
+> **Why I built it this way:** Instead of relying on an unverified chatbot wrapper, probabilistic LLM steps are bounded inside deterministic code guardrails — table-row reconstruction for PDF financial statements, Python-only arithmetic with 3-layer verification (value presence, printed currency, stated-% consistency), non-overridable temporal reflection checks, and a frozen benchmark suite that proves every engineering trade-off with reproducible data.
 
 ---
 
