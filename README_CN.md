@@ -12,7 +12,7 @@
 ![LangGraph](https://img.shields.io/badge/LangGraph-1.x%20StateGraph-1C3C3C)
 ![React](https://img.shields.io/badge/React-19%20%2B%20TypeScript-61DAFB?logo=react&logoColor=000000)
 ![Docker](https://img.shields.io/badge/Docker-Compose%20%2B%20Nginx-2496ED?logo=docker&logoColor=white)
-![Tests](https://img.shields.io/badge/Automated%20Tests-137%20Passing-2EA44F)
+![Tests](https://img.shields.io/badge/Automated%20Tests-140%20Passing-2EA44F)
 ![CI](https://img.shields.io/badge/CI-GitHub%20Actions-2088FF?logo=githubactions&logoColor=white)
 ![License](https://img.shields.io/badge/License-MIT%20(PyMuPDF%20AGPL--3.0)-yellow)
 
@@ -28,8 +28,9 @@
 | **确定性计算与零误报核验** | 财务计算数值与 Python 工具核验准确率双 **100.0% (6/6)**（Naive RAG 仅 **33.3%**）；未核验数字告警率 **0.0%** |
 | **评测驱动的 v1 → v2 闭环迭代** | 依据 v1 误差根因完成 4 项通用工程优化：跨文档对比正确率 **33.3% → 100.0%**，误拒答率 **20.8% → 4.2%**，开放题 LLM Judge 通过率 **41.7% → 58.3%**，平均耗时降低 **26%**（`33.9s → 25.1s`）— 详见 [V1_VS_V2_COMPARISON.md](eval/reports/V1_VS_V2_COMPARISON.md) |
 | **自适应快慢路由（Adaptive Routing `D`）** | 零 LLM 分流 + 确定性 **Fast Gate**（单文档直查 1 次调用、接地计算 2 次调用，异常/缺口自动升级进 `reflect` 重试）：双端 LLM 调用直降 **-38.8%**（云端 `139 → 85`）/ **-38.2%**（本地 `136 → 84`），云端中位延迟直降 **-42.2%**（`18.59s → 10.75s`）、API 成本降低 **-24.8%**（`\$3.79 → \$2.85 / 千次`），保持云端 **100%** 拒答 / **0%** 误拒答与本地 **96.7%** 规则准确，双端开放题 LLM Judge 通过率双双提升至 **66.7%** — [云端 4-Way](eval/reports/cloud_deepseek_4way/BENCHMARK_REPORT.md) · [本地 4-Way](eval/reports/local_qwen3_4way/BENCHMARK_REPORT.md) |
-| **云端 API 实测与 FinOps 成本验证** | 同集实测云端 **`deepseek-v4.1-flash`**（120 次 A/B/C/D live 调用 0 报错）：拒答准确率 **100%**、引文精确率 **75–76%**、忠实度 **4.50/5**，千次深度研究成本低至 **\$2.85**（自适应 `D`）或 **\$3.79**（完整 `C`）— 详见 [本地 vs 云端对比](eval/reports/LOCAL_VS_CLOUD_COMPARISON.md) |
-| **全栈工程与发布就绪度** | **137 项自动化测试**（131 项后端默认 pytest + 6 项前端 Vitest + 2 项可选 live-LLM 测试）、**60 题**独立 PDF 核验基准集（137 条逐字原文引文）、多阶段 Docker/Nginx 编排与 GitHub Actions CI |
+| **两阶段 Cross-Encoder 精排（`RRF+CE` 融合）** | 本地 ONNX `jinaai/jina-reranker-v1-turbo-en`（150 MB，零 PyTorch/密钥），针对 `dev` 诊断出的纯精排“偏散文、轻报表”退化设计 **三信号 RRF+CE 排名融合（`w=0.4`）**：在 40 道冻结测试题上实现 **Hit@1 `70.0% → 75.0%`**、**Hit@6 `90.0% → 95.0%`**、**MRR@6 `79.4% → 82.8%`**、**Recall@6 `88.8% → 92.5%`**（召回 0 退化）；端到端使云端 `B` 规则准确从 **`86.7% → 93.3%`**（+6.7 pp）、计算与拒答双 **100%**，仅增 `+1.61s`、零额外 API 费用（**\$1.34 / 千次**）— [检索消融](eval/reports/RERANKER_ABLATION.md) · [端到端对照](eval/reports/RERANKER_E2E_COMPARISON.md) |
+| **云端 API 实测与 FinOps 成本验证** | 同集实测云端 **`deepseek-v4.1-flash`**（150 次 live 调用 0 报错）：拒答准确率 **100%**、引文精确率 **74–76%**、忠实度 **4.50/5**，千次研究成本低至 **\$1.34**（`B+Reranker`）、**\$2.85**（自适应 `D`）或 **\$3.79**（完整 `C`）— 详见 [本地 vs 云端对比](eval/reports/LOCAL_VS_CLOUD_COMPARISON.md) |
+| **全栈工程与发布就绪度** | **140 项自动化测试**（134 项后端默认 pytest + 6 项前端 Vitest + 2 项可选 live-LLM 测试）、**60 题**独立 PDF 核验基准集（137 条逐字原文引文）、多阶段 Docker/Nginx 编排与 GitHub Actions CI |
 
 ---
 
@@ -189,6 +190,20 @@ stateDiagram-v2
 |---|---|
 | ![云端 4-Way 精确质量指标](eval/reports/cloud_deepseek_4way/charts/exact_quality_metrics.svg) | ![云端 4-Way 延迟与调用次数](eval/reports/cloud_deepseek_4way/charts/latency_and_calls.svg) |
 
+### 两阶段 Cross-Encoder 精排消融（冻结 `test` 40 题纯检索 + 云端 30 题端到端）
+
+先在 `dev`（10 题）定位出“纯 Cross-Encoder 替换（`w=1.0`）会因网页预训练偏好将财报表格压在散文摘要后”的结构性域偏移，据此设计 **三信号 RRF+CE 排名融合（`w=0.4`）**，随后在未触碰过的 **40 道冻结 `test` 可回答题**上验证（[RERANKER_ABLATION.md](eval/reports/RERANKER_ABLATION.md)）并在云端 `B` 上做端到端实测（[RERANKER_E2E_COMPARISON.md](eval/reports/RERANKER_E2E_COMPARISON.md)）：
+
+| 检索方案（`test` n=40，`jina-reranker-v1-turbo-en`，top-24 → top-6） | Hit@1 | Hit@3 | Hit@6 | MRR@6 | Recall@6 | 检索延迟（均值 / 中位） |
+|---|---:|---:|---:|---:|---:|---:|
+| **Stage-1：混合检索 RRF**（BM25 + bge-small） | 70.0% | 87.5% | 90.0% | 79.4% | 88.8% | **39 ms / 34 ms** |
+| **Stage-2a：纯 Cross-Encoder（`w=1.0`）** *(偏散文退化)* | 47.5% | 82.5% | **95.0%** | 65.0% | **92.5%** | 2,143 ms / 2,251 ms |
+| **Stage-2b：三信号 RRF + CE 排名融合（`w=0.4`）** | **75.0% (+5.0)** | **90.0% (+2.5)** | **95.0% (+5.0)** | **82.8% (+3.4)** | **92.5% (+3.8)** | 2,296 ms / 2,391 ms |
+
+![Cross-Encoder 精排检索消融](eval/reports/charts/reranker_ablation.svg)
+
+> **端到端云端验证（`B: rag_tools` → `B + RRF+CE Reranker`，`deepseek-v4.1-flash`，n=30，0 报错）：** 规则正确率由 **`86.7% → 93.3%`（+6.7 pp）**，计算数值与拒答双达 **100.0%**，定性风险由 **`83.3% → 100.0%`**（单轮攻克 `FIN-RQ-05`），引文精确率提升 **+3.1 pp**（`70.5% → 73.6%`），仅增加 `+1.61s` 平均耗时且**零额外 API 费用**（**\$1.34 / 千次**）。因纯 CPU 上 ONNX 精排单次约耗时 2.2s，系统默认 `RERANKER_PROVIDER=none`，按需开启以权衡延迟与极致精度。
+
 ---
 
 ## 6. 技术栈
@@ -248,7 +263,7 @@ python scripts/download_samples.py
 ### 运行测试与复现评测
 
 ```bash
-cd backend && ruff check app tests scripts ../eval && pytest -q -m "not live_llm"   # 131 项默认后端测试
+cd backend && ruff check app tests scripts ../eval && pytest -q -m "not live_llm"   # 134 项默认后端测试
 cd frontend && npx oxlint && npm run typecheck && npm test && npm run build         # 6 项前端测试 + 生产构建
 python eval/verify_dataset.py                                                       # 核验 60 题与 137 条 PDF 引文
 ```

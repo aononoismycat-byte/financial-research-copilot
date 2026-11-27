@@ -12,7 +12,7 @@
 ![LangGraph](https://img.shields.io/badge/LangGraph-1.x%20StateGraph-1C3C3C)
 ![React](https://img.shields.io/badge/React-19%20%2B%20TypeScript-61DAFB?logo=react&logoColor=000000)
 ![Docker](https://img.shields.io/badge/Docker-Compose%20%2B%20Nginx-2496ED?logo=docker&logoColor=white)
-![Tests](https://img.shields.io/badge/Automated%20Tests-137%20Passing-2EA44F)
+![Tests](https://img.shields.io/badge/Automated%20Tests-140%20Passing-2EA44F)
 ![CI](https://img.shields.io/badge/CI-GitHub%20Actions-2088FF?logo=githubactions&logoColor=white)
 ![License](https://img.shields.io/badge/License-MIT%20(PyMuPDF%20AGPL--3.0)-yellow)
 
@@ -26,8 +26,9 @@
 | **Deterministic Calculation & Grounding** | **100.0% (6/6)** calculation numeric & grounded Python tool accuracy vs **33.3% (2/6)** for Naive RAG; **0.0%** unsupported numeric claim warnings |
 | **Eval-Driven Closed Loop (`v1 → v2`)** | 4 general fixes diagnosed from v1 lifted cross-doc comparison **33.3% → 100.0%**, cut false refusals **20.8% → 4.2%**, raised open-ended LLM-Judge pass rate **41.7% → 58.3%**, and cut mean latency **-26%** (`33.9s → 25.1s`) — [Full v1 vs v2 Diff](eval/reports/V1_VS_V2_COMPARISON.md) |
 | **Adaptive Fast/Deep Routing (`D`)** | Zero-LLM query triage + deterministic **Fast Gate** with automatic escalation into reflection/retries (`AGENT_ADAPTIVE_ROUTING=true`): cuts LLM calls **-38.8%** (`139 → 85`) & **-38.2%** (`136 → 84`), cuts cloud median latency **-42.2%** (`18.59s → 10.75s`) & API cost **-24.8%** (`\$3.79 → \$2.85 / 1k q`), holds **100%** cloud refusal / **0%** false refusal / **96.7%** local rule accuracy, and lifts open-ended LLM-Judge pass rate to **66.7%** on **both** Cloud & Local — [Cloud 4-Way](eval/reports/cloud_deepseek_4way/BENCHMARK_REPORT.md) · [Local 4-Way](eval/reports/local_qwen3_4way/BENCHMARK_REPORT.md) |
-| **Cloud API & FinOps Verified** | Cross-model benchmark on cloud **`deepseek-v4.1-flash`** (120 live A/B/C/D runs, 0 errors): **100%** refusal accuracy, **75–76%** citation precision, **4.50/5** open-ended faithfulness at **\$2.85 / 1k queries** (Adaptive `D`) or **\$3.79 / 1k queries** (Full `C`) — [Local vs Cloud Report](eval/reports/LOCAL_VS_CLOUD_COMPARISON.md) |
-| **Engineering & Release Readiness** | **137 automated tests** (`131` default backend pytest + `6` Vitest + `2` opt-in live-LLM tests), **60** PDF-verified benchmark questions (`137` verbatim quotes), multi-stage Docker/Nginx Compose, and GitHub Actions CI |
+| **Stage-2 Cross-Encoder Reranker (`RRF+CE`)** | Local ONNX `jinaai/jina-reranker-v1-turbo-en` (150 MB, zero PyTorch/API keys) with **3-signal RRF+CE Rank Fusion (`w=0.4`)** designed after diagnosing prose-over-table regression in pure CE (`w=1.0`): on 40 frozen `test` questions lifts **Hit@1 `70.0% → 75.0%`**, **Hit@6 `90.0% → 95.0%`**, **MRR@6 `79.4% → 82.8%`**, **Recall@6 `88.8% → 92.5%`** (0 recall regressions); end-to-end on Cloud `B` lifts rule accuracy **`86.7% → 93.3%`** (+6.7 pp) & calc/refusal to **100%** at **\$1.34 / 1k q** (`+1.61s`) — [Retrieval Ablation](eval/reports/RERANKER_ABLATION.md) · [E2E Diff](eval/reports/RERANKER_E2E_COMPARISON.md) |
+| **Cloud API & FinOps Verified** | Cross-model benchmark on cloud **`deepseek-v4.1-flash`** (150 live runs, 0 errors): **100%** refusal accuracy, **74–76%** citation precision, **4.50/5** open-ended faithfulness at **\$1.34 / 1k q** (`B+Reranker`), **\$2.85 / 1k q** (Adaptive `D`), or **\$3.79 / 1k q** (Full `C`) — [Local vs Cloud Report](eval/reports/LOCAL_VS_CLOUD_COMPARISON.md) |
+| **Engineering & Release Readiness** | **140 automated tests** (`134` default backend pytest + `6` Vitest + `2` opt-in live-LLM tests), **60** PDF-verified benchmark questions (`137` verbatim quotes), multi-stage Docker/Nginx Compose, and GitHub Actions CI |
 
 > **Why I built it this way:** Instead of relying on an unverified chatbot wrapper, probabilistic LLM steps are bounded inside deterministic code guardrails — table-row reconstruction for PDF financial statements, Python-only arithmetic with 3-layer verification (value presence, printed currency, stated-% consistency), non-overridable temporal reflection checks, and a frozen benchmark suite that proves every engineering trade-off with reproducible data.
 
@@ -48,7 +49,7 @@
 ## 2. Key Features
 
 - **Auditable PDF Ingestion & Table Repair:** Drag-and-drop upload with strict extension/MIME/size/`%PDF-` magic-byte validation and SHA-256 deduplication; PyMuPDF per-page extraction with table-row reconstruction (`Profit before tax | 29,907 | 32,309`) and column-header preservation across chunk splits; clear errors for scanned, encrypted, or corrupt PDFs.
-- **Hybrid Document Retrieval (BM25 + Dense RRF):** SQLite FTS5 lexical search fused with local `fastembed` (`BAAI/bge-small-en-v1.5`, ONNX) cosine similarity via Reciprocal Rank Fusion (`k=60`), with per-document scoping for cross-bank comparisons.
+- **Hybrid Document Retrieval + Optional ONNX Cross-Encoder Reranker:** SQLite FTS5 lexical search fused with local `fastembed` (`BAAI/bge-small-en-v1.5`, ONNX) cosine similarity via Reciprocal Rank Fusion (`k=60`), plus an opt-in Stage-2 local ONNX Cross-Encoder (`RERANKER_PROVIDER=fastembed`, `jinaai/jina-reranker-v1-turbo-en`) using **3-signal RRF+CE rank fusion (`w=0.4`)** to lift top-rank precision and recall without demoting financial tables behind narrative prose.
 - **Stateful LangGraph Research Agent + Optional Adaptive Routing:** Explicit 7-node `analyze → plan → retrieve → (calculate) → reflect → (refine & retry ≤2) → final_answer` workflow by default, plus an opt-in 9-node **Adaptive Routing** mode (`AGENT_ADAPTIVE_ROUTING=true`) that adds zero-LLM query triage (`route_query`), deterministic `fast_plan`, and a **Fast Gate** that short-circuits clean single-doc lookups (1 LLM call) and grounded calculations (2 LLM calls) while automatically escalating any ungrounded calculation or coverage gap into full reflection and retries.
 - **Deterministic Tool Calling + 3-Layer Grounding:** The LLM invokes `yoy_growth`, `percent_change`, or `ratio` schemas; Python executes all arithmetic and validates unit/scale/currency/zero-denominator rules, **numeric presence in cited text**, **printed currency alignment**, and **stated-% narrative consistency** (`app/tools/consistency.py`).
 - **Page-Anchored Citations & Honest Refusals:** Every `[E#]` marker resolves to exact document, page number, verbatim snippet, and `#page=N` PDF link; invalid citations are stripped; empty evidence or deterministic reflection gaps (such as missing target years) cannot be overridden by the LLM.
@@ -220,7 +221,7 @@ LLM_REASONING_EFFORT=none
 ### Automated Test Suite
 
 ```bash
-# Backend (131 default tests + Ruff lint; excludes paid/live_llm tests)
+# Backend (134 default tests + Ruff lint; excludes paid/live_llm tests)
 cd backend
 ruff check app tests scripts ../eval
 pytest -q -m "not live_llm"
@@ -297,6 +298,20 @@ Full 4-way cloud tables & charts: [eval/reports/cloud_deepseek_4way/BENCHMARK_RE
 | Cloud 4-Way Exact Quality, Grounding & Safety (A vs B vs C vs D) | Cloud 4-Way Latency & LLM Call Overhead (A vs B vs C vs D) |
 |---|---|
 | ![Cloud 4-Way Exact Quality Metrics](eval/reports/cloud_deepseek_4way/charts/exact_quality_metrics.svg) | ![Cloud 4-Way Latency and Calls](eval/reports/cloud_deepseek_4way/charts/latency_and_calls.svg) |
+
+##### Stage-2 Cross-Encoder Reranker Ablation (Held-Out `test` Retrieval n=40 & Cloud E2E n=30)
+
+Diagnosed on `dev` (`n=10`) and evaluated untouched on all **40 held-out `test` answerable questions** ([RERANKER_ABLATION.md](eval/reports/RERANKER_ABLATION.md)) plus end-to-end Cloud `B: rag_tools` ([RERANKER_E2E_COMPARISON.md](eval/reports/RERANKER_E2E_COMPARISON.md)):
+
+| Retrieval Variant (`test` n=40, `jina-reranker-v1-turbo-en`, top-24 → top-6) | Hit@1 | Hit@3 | Hit@6 | MRR@6 | Recall@6 | Latency (Mean / p50) |
+|---|---:|---:|---:|---:|---:|---:|
+| **Stage-1: Hybrid RRF** (`BM25 + bge-small`) | 70.0% | 87.5% | 90.0% | 79.4% | 88.8% | **39 ms / 34 ms** |
+| **Stage-2a: Pure Cross-Encoder (`w=1.0`)** *(prose-over-table bias)* | 47.5% | 82.5% | **95.0%** | 65.0% | **92.5%** | 2,143 ms / 2,251 ms |
+| **Stage-2b: RRF + Cross-Encoder Fusion (`w=0.4`)** | **75.0% (+5.0)** | **90.0% (+2.5)** | **95.0% (+5.0)** | **82.8% (+3.4)** | **92.5% (+3.8)** | 2,296 ms / 2,391 ms |
+
+![Cross-Encoder Retrieval Ablation](eval/reports/charts/reranker_ablation.svg)
+
+* **End-to-End Cloud Verification (`B: rag_tools` → `B + RRF+CE Reranker`, `deepseek-v4.1-flash`, n=30, 0 errors):** Lifts single-shot rule correctness **`86.7% → 93.3%` (+6.7 pp)**, calculation numeric accuracy **`83.3% → 100.0%`**, correct refusal **`83.3% → 100.0%`**, qualitative risk **`83.3% → 100.0%`** (solving `FIN-RQ-05` single-shot), and citation precision **`70.5% → 73.6%`** (+3.1 pp) at **`+1.61s`** mean latency (`5.81s → 7.42s`) and **\$0 extra API cost** (`\$1.34 / 1k q`). Because CPU ONNX reranking adds ~2.2s per search call, `RERANKER_PROVIDER` defaults to `none` and is opt-in when higher single-round precision is desired (or on GPU).
 
 **Key Takeaways:**
 1. **Structural Wins Over Naive RAG:** Across **both** local 8B and cloud DeepSeek, single-shot Naive RAG stays stuck at **33.3%** calculation accuracy (`70.0%` rule), proving deterministic Python tools and stateful verification are structural wins rather than small-model artifacts.

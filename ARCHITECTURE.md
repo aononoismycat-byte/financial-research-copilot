@@ -50,7 +50,8 @@ Single process, single SQLite file, no external services required (an LLM endpoi
 | `app/ingestion/chunker.py` | Page-anchored chunking (chunks never cross pages ⇒ citations map to exactly one page) with table column-header preservation when a table spans multiple chunks. |
 | `app/ingestion/pipeline.py` | Upload validation (extension, MIME, size, `%PDF-` magic bytes, SHA-256 dedupe), background indexing, status tracking. |
 | `app/retrieval/embeddings.py` | `fastembed` / `openai` / `hash` / `none` providers; crash-safe onnxruntime loading. |
-| `app/retrieval/retriever.py` | Hybrid retrieval with Reciprocal Rank Fusion. |
+| `app/retrieval/reranker.py` | Optional Stage-2 local ONNX Cross-Encoder reranker (`fastembed.rerank.cross_encoder`, default `jinaai/jina-reranker-v1-turbo-en`) with graceful fallback to Stage-1 RRF. |
+| `app/retrieval/retriever.py` | Two-stage Hybrid Retrieval: Stage-1 BM25 + dense RRF (`k=60`) with optional Stage-2 Cross-Encoder 3-signal rank fusion (`reranker_fusion_weight=0.4`). |
 | `app/tools/financial.py` | Deterministic `yoy_growth`, `percent_change`, `ratio`; unit parsing; numeric & currency grounding helpers. |
 | `app/tools/consistency.py` | Cross-checks computed % changes against percentage changes printed next to the cited figure in the passage (catches mismatched table columns). |
 | `app/tools/calculator_tools.py` | Tool schemas exposed to the LLM + validated dispatch. |
@@ -158,9 +159,14 @@ checks, and citations are validated against page-anchored evidence.
   year/unit column header line(s) are repeated at the top of the continuation chunk so numbers
   keep their column context. The indexed text is prefixed with `[company | year | file | page N]`
   so company/year terms match lexically, while the stored/cited text stays verbatim.
-* **Retrieval.** SQLite FTS5 (Porter stemming, BM25) + cosine similarity over normalised
+* **Retrieval & Optional Stage-2 Reranking.** SQLite FTS5 (Porter stemming, BM25) + cosine similarity over normalised
   `bge-small-en-v1.5` embeddings held in an in-memory matrix per document, fused with RRF (k=60).
   Queries are tokenised into quoted terms and bigram phrases (no raw user syntax reaches FTS5).
+  When `RERANKER_PROVIDER=fastembed` is enabled, the top `RERANKER_CANDIDATES` (24) Stage-1 hits are
+  rescored by a local ONNX Cross-Encoder (`jinaai/jina-reranker-v1-turbo-en`, 1024-token context) and
+  combined via 3-signal rank fusion `(1-w)/(20+r_rrf) + w/(20+r_ce)` (`w=0.4` by default; `w=1.0` for
+  pure CE). Fusion prevents general-domain cross-encoders from demoting pipe-delimited financial tables
+  behind narrative summaries while retaining their semantic recall gains.
 * **Prompt budget.** At most `PROMPT_EVIDENCE_LIMIT` (8) passages per LLM call: the top 3 of each
   retrieval round are always kept so retry rounds can change the outcome.
 * **Citations.** Every `[E#]` resolves to (document, page, chunk). The UI shows the best-matching
@@ -210,6 +216,7 @@ percentage-point deltas for ratio metrics.
 | One OpenAI-compatible client | Provider-specific SDKs | Covers OpenAI, Gemini (OpenAI endpoint), DeepSeek, Ollama, vLLM with one code path. |
 | Explicit `calculate` node with tool calling | Free-form ReAct agent | Bounded, auditable, cheaper; the graph decides *when* to calculate, the model only chooses *what*. |
 | Zero-LLM triage + deterministic Fast Gate (`AGENT_ADAPTIVE_ROUTING`) | LLM router call or fixed 7-node pipeline | Saves 38–39% LLM calls & 42% cloud p50 latency on single-doc queries while never risking silent fast-path failures (ungrounded calcs or missing years auto-escalate to `reflect` & retries). |
+| 3-signal RRF+CE Rank Fusion (`w=0.4`, opt-in ONNX) | Pure Cross-Encoder replacement (`w=1.0`) or API reranker | Pure CE dropped `Hit@1` `70% → 47.5%` on financial tables due to prose bias; RRF+CE fusion lifts `Hit@1` to `75.0%`, `Hit@6` to `95.0%`, `MRR` to `82.8%`, `Recall@6` to `92.5%` with zero recall regressions and zero API keys (opt-in because CPU ONNX adds ~2.2s/query). |
 | Extractive no-LLM mode | Refuse to run without a key | The whole pipeline (upload → retrieval → routing → citations) is demonstrable without credentials; it is clearly labelled and never invents numbers. |
 | Table-row heuristic | Camelot / `find_tables()` | `find_tables()` costs seconds per page on 370-page reports; the heuristic is O(lines) and fixed the main failure (label/value separation). Complex multi-header tables remain a limitation. |
 | Windows `msvcp140.dll` preload | Pinning old onnxruntime | Anaconda ships an old C++ runtime that crashes recent onnxruntime; preloading the system DLL (guarded by `sys.platform == "win32"`, plus a subprocess probe) keeps current versions working on Windows while remaining a zero-cost no-op in Linux containers. |

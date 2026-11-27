@@ -1,0 +1,2322 @@
+{
+  "split": "test",
+  "top_k": 6,
+  "reranker_model": "jinaai/jina-reranker-v1-turbo-en",
+  "reranker_candidates": 24,
+  "fusion_weight": 0.4,
+  "baseline_rrf": {
+    "count": 40,
+    "hit_at_1": 0.7,
+    "hit_at_3": 0.875,
+    "hit_at_k": 0.9,
+    "mrr_at_k": 0.7937,
+    "recall_at_k": 0.8875,
+    "dual_doc_hit_at_k": 0.625,
+    "dual_doc_count": 8,
+    "latency_mean_ms": 39.06,
+    "latency_p50_ms": 34.07,
+    "latency_p95_ms": 66.03,
+    "by_category": {
+      "factual_extraction": {
+        "count": 12,
+        "hit_at_1": 0.8333,
+        "hit_at_3": 0.9167,
+        "hit_at_k": 0.9167,
+        "mrr_at_k": 0.875,
+        "recall_at_k": 0.9167
+      },
+      "financial_calculation": {
+        "count": 12,
+        "hit_at_1": 0.5,
+        "hit_at_3": 0.9167,
+        "hit_at_k": 0.9167,
+        "mrr_at_k": 0.7083,
+        "recall_at_k": 0.9167
+      },
+      "cross_document_comparison": {
+        "count": 8,
+        "hit_at_1": 0.5,
+        "hit_at_3": 0.625,
+        "hit_at_k": 0.75,
+        "mrr_at_k": 0.5938,
+        "recall_at_k": 0.6875
+      },
+      "risk_qualitative": {
+        "count": 8,
+        "hit_at_1": 1.0,
+        "hit_at_3": 1.0,
+        "hit_at_k": 1.0,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0
+      }
+    },
+    "rows": [
+      {
+        "question_id": "FIN-FE-04",
+        "category": "factual_extraction",
+        "split": "test",
+        "first_rank": 1,
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 55.07,
+        "top_pages": [
+          "hsbc-strategic-report-2025.pdf:p.15",
+          "hsbc-strategic-report-2025.pdf:p.16",
+          "hsbc-strategic-report-2025.pdf:p.18"
+        ]
+      },
+      {
+        "question_id": "FIN-FE-05",
+        "category": "factual_extraction",
+        "split": "test",
+        "first_rank": 1,
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 60.87,
+        "top_pages": [
+          "hsbc-strategic-report-2025.pdf:p.15",
+          "hsbc-strategic-report-2025.pdf:p.15",
+          "hsbc-strategic-report-2025.pdf:p.3"
+        ]
+      },
+      {
+        "question_id": "FIN-FE-06",
+        "category": "factual_extraction",
+        "split": "test",
+        "first_rank": 1,
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 55.56,
+        "top_pages": [
+          "hsbc-strategic-report-2025.pdf:p.17",
+          "hsbc-strategic-report-2025.pdf:p.17",
+          "hsbc-strategic-report-2025.pdf:p.15"
+        ]
+      },
+      {
+        "question_id": "FIN-FE-07",
+        "category": "factual_extraction",
+        "split": "test",
+        "first_rank": 1,
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 66.73,
+        "top_pages": [
+          "hsbc-strategic-report-2025.pdf:p.15",
+          "hsbc-strategic-report-2025.pdf:p.15",
+          "hsbc-strategic-report-2025.pdf:p.17"
+        ]
+      },
+      {
+        "question_id": "FIN-FE-08",
+        "category": "factual_extraction",
+        "split": "test",
+        "first_rank": 1,
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 53.84,
+        "top_pages": [
+          "hsbc-strategic-report-2025.pdf:p.15",
+          "hsbc-strategic-report-2025.pdf:p.3",
+          "hsbc-strategic-report-2025.pdf:p.15"
+        ]
+      },
+      {
+        "question_id": "FIN-FE-09",
+        "category": "factual_extraction",
+        "split": "test",
+        "first_rank": 1,
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 44.38,
+        "top_pages": [
+          "hsbc-strategic-report-2025.pdf:p.17",
+          "hsbc-strategic-report-2025.pdf:p.17",
+          "hsbc-strategic-report-2025.pdf:p.16"
+        ]
+      },
+      {
+        "question_id": "FIN-FE-10",
+        "category": "factual_extraction",
+        "split": "test",
+        "first_rank": 1,
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 63.11,
+        "top_pages": [
+          "hsbc-strategic-report-2025.pdf:p.18",
+          "hsbc-strategic-report-2025.pdf:p.24",
+          "hsbc-strategic-report-2025.pdf:p.4"
+        ]
+      },
+      {
+        "question_id": "FIN-FE-11",
+        "category": "factual_extraction",
+        "split": "test",
+        "first_rank": null,
+        "hit_at_1": false,
+        "hit_at_3": false,
+        "hit_at_k": false,
+        "mrr_at_k": 0.0,
+        "recall_at_k": 0.0,
+        "dual_doc_hit": null,
+        "latency_ms": 49.62,
+        "top_pages": [
+          "standard-chartered-full-year-2025-press-release.pdf:p.53",
+          "standard-chartered-full-year-2025-press-release.pdf:p.13",
+          "standard-chartered-full-year-2025-press-release.pdf:p.15"
+        ]
+      },
+      {
+        "question_id": "FIN-FE-12",
+        "category": "factual_extraction",
+        "split": "test",
+        "first_rank": 1,
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 52.21,
+        "top_pages": [
+          "standard-chartered-full-year-2025-press-release.pdf:p.18",
+          "standard-chartered-full-year-2025-press-release.pdf:p.37",
+          "standard-chartered-full-year-2025-press-release.pdf:p.57"
+        ]
+      },
+      {
+        "question_id": "FIN-FE-13",
+        "category": "factual_extraction",
+        "split": "test",
+        "first_rank": 1,
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 59.49,
+        "top_pages": [
+          "standard-chartered-full-year-2025-press-release.pdf:p.12",
+          "standard-chartered-full-year-2025-press-release.pdf:p.19",
+          "standard-chartered-full-year-2025-press-release.pdf:p.56"
+        ]
+      },
+      {
+        "question_id": "FIN-FE-14",
+        "category": "factual_extraction",
+        "split": "test",
+        "first_rank": 2,
+        "hit_at_1": false,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 0.5,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 69.12,
+        "top_pages": [
+          "standard-chartered-full-year-2025-press-release.pdf:p.51",
+          "standard-chartered-full-year-2025-press-release.pdf:p.19",
+          "standard-chartered-full-year-2025-press-release.pdf:p.19"
+        ]
+      },
+      {
+        "question_id": "FIN-FE-15",
+        "category": "factual_extraction",
+        "split": "test",
+        "first_rank": 1,
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 65.99,
+        "top_pages": [
+          "hsbc-annual-report-and-accounts-2025.pdf:p.296",
+          "hsbc-annual-report-and-accounts-2025.pdf:p.296",
+          "hsbc-annual-report-and-accounts-2025.pdf:p.299"
+        ]
+      },
+      {
+        "question_id": "FIN-FC-04",
+        "category": "financial_calculation",
+        "split": "test",
+        "first_rank": 1,
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 29.92,
+        "top_pages": [
+          "hsbc-strategic-report-2025.pdf:p.16",
+          "hsbc-strategic-report-2025.pdf:p.4",
+          "hsbc-strategic-report-2025.pdf:p.16"
+        ]
+      },
+      {
+        "question_id": "FIN-FC-05",
+        "category": "financial_calculation",
+        "split": "test",
+        "first_rank": 1,
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 36.21,
+        "top_pages": [
+          "hsbc-strategic-report-2025.pdf:p.16",
+          "hsbc-strategic-report-2025.pdf:p.16",
+          "hsbc-strategic-report-2025.pdf:p.4"
+        ]
+      },
+      {
+        "question_id": "FIN-FC-06",
+        "category": "financial_calculation",
+        "split": "test",
+        "first_rank": 2,
+        "hit_at_1": false,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 0.5,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 31.91,
+        "top_pages": [
+          "hsbc-strategic-report-2025.pdf:p.4",
+          "hsbc-strategic-report-2025.pdf:p.16",
+          "hsbc-strategic-report-2025.pdf:p.16"
+        ]
+      },
+      {
+        "question_id": "FIN-FC-07",
+        "category": "financial_calculation",
+        "split": "test",
+        "first_rank": 2,
+        "hit_at_1": false,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 0.5,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 29.27,
+        "top_pages": [
+          "hsbc-strategic-report-2025.pdf:p.14",
+          "hsbc-strategic-report-2025.pdf:p.16",
+          "hsbc-strategic-report-2025.pdf:p.4"
+        ]
+      },
+      {
+        "question_id": "FIN-FC-08",
+        "category": "financial_calculation",
+        "split": "test",
+        "first_rank": 1,
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 27.58,
+        "top_pages": [
+          "hsbc-strategic-report-2025.pdf:p.17",
+          "hsbc-strategic-report-2025.pdf:p.4",
+          "hsbc-strategic-report-2025.pdf:p.15"
+        ]
+      },
+      {
+        "question_id": "FIN-FC-09",
+        "category": "financial_calculation",
+        "split": "test",
+        "first_rank": 2,
+        "hit_at_1": false,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 0.5,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 26.16,
+        "top_pages": [
+          "hsbc-strategic-report-2025.pdf:p.15",
+          "hsbc-strategic-report-2025.pdf:p.16",
+          "hsbc-strategic-report-2025.pdf:p.22"
+        ]
+      },
+      {
+        "question_id": "FIN-FC-10",
+        "category": "financial_calculation",
+        "split": "test",
+        "first_rank": 1,
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 34.39,
+        "top_pages": [
+          "hsbc-annual-report-and-accounts-2025.pdf:p.296",
+          "hsbc-annual-report-and-accounts-2025.pdf:p.299",
+          "hsbc-annual-report-and-accounts-2025.pdf:p.233"
+        ]
+      },
+      {
+        "question_id": "FIN-FC-11",
+        "category": "financial_calculation",
+        "split": "test",
+        "first_rank": null,
+        "hit_at_1": false,
+        "hit_at_3": false,
+        "hit_at_k": false,
+        "mrr_at_k": 0.0,
+        "recall_at_k": 0.0,
+        "dual_doc_hit": null,
+        "latency_ms": 34.55,
+        "top_pages": [
+          "hsbc-strategic-report-2025.pdf:p.17",
+          "hsbc-strategic-report-2025.pdf:p.17",
+          "hsbc-strategic-report-2025.pdf:p.19"
+        ]
+      },
+      {
+        "question_id": "FIN-FC-12",
+        "category": "financial_calculation",
+        "split": "test",
+        "first_rank": 1,
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 38.9,
+        "top_pages": [
+          "standard-chartered-full-year-2025-press-release.pdf:p.5",
+          "standard-chartered-full-year-2025-press-release.pdf:p.27",
+          "standard-chartered-full-year-2025-press-release.pdf:p.19"
+        ]
+      },
+      {
+        "question_id": "FIN-FC-13",
+        "category": "financial_calculation",
+        "split": "test",
+        "first_rank": 1,
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 35.78,
+        "top_pages": [
+          "standard-chartered-full-year-2025-press-release.pdf:p.18",
+          "standard-chartered-full-year-2025-press-release.pdf:p.18",
+          "standard-chartered-full-year-2025-press-release.pdf:p.18"
+        ]
+      },
+      {
+        "question_id": "FIN-FC-14",
+        "category": "financial_calculation",
+        "split": "test",
+        "first_rank": 2,
+        "hit_at_1": false,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 0.5,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 32.38,
+        "top_pages": [
+          "standard-chartered-full-year-2025-press-release.pdf:p.46",
+          "standard-chartered-full-year-2025-press-release.pdf:p.16",
+          "standard-chartered-full-year-2025-press-release.pdf:p.16"
+        ]
+      },
+      {
+        "question_id": "FIN-FC-15",
+        "category": "financial_calculation",
+        "split": "test",
+        "first_rank": 2,
+        "hit_at_1": false,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 0.5,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 29.59,
+        "top_pages": [
+          "standard-chartered-full-year-2025-press-release.pdf:p.51",
+          "standard-chartered-full-year-2025-press-release.pdf:p.19",
+          "standard-chartered-full-year-2025-press-release.pdf:p.48"
+        ]
+      },
+      {
+        "question_id": "FIN-CM-03",
+        "category": "cross_document_comparison",
+        "split": "test",
+        "first_rank": null,
+        "hit_at_1": false,
+        "hit_at_3": false,
+        "hit_at_k": false,
+        "mrr_at_k": 0.0,
+        "recall_at_k": 0.0,
+        "dual_doc_hit": false,
+        "latency_ms": 33.8,
+        "top_pages": [
+          "standard-chartered-full-year-2025-press-release.pdf:p.34",
+          "hsbc-strategic-report-2025.pdf:p.3",
+          "standard-chartered-full-year-2025-press-release.pdf:p.34"
+        ]
+      },
+      {
+        "question_id": "FIN-CM-04",
+        "category": "cross_document_comparison",
+        "split": "test",
+        "first_rank": null,
+        "hit_at_1": false,
+        "hit_at_3": false,
+        "hit_at_k": false,
+        "mrr_at_k": 0.0,
+        "recall_at_k": 0.0,
+        "dual_doc_hit": false,
+        "latency_ms": 35.19,
+        "top_pages": [
+          "standard-chartered-full-year-2025-press-release.pdf:p.32",
+          "standard-chartered-full-year-2025-press-release.pdf:p.22",
+          "standard-chartered-full-year-2025-press-release.pdf:p.11"
+        ]
+      },
+      {
+        "question_id": "FIN-CM-05",
+        "category": "cross_document_comparison",
+        "split": "test",
+        "first_rank": 2,
+        "hit_at_1": false,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 0.5,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": true,
+        "latency_ms": 29.73,
+        "top_pages": [
+          "standard-chartered-full-year-2025-press-release.pdf:p.15",
+          "hsbc-strategic-report-2025.pdf:p.15",
+          "standard-chartered-full-year-2025-press-release.pdf:p.13"
+        ]
+      },
+      {
+        "question_id": "FIN-CM-06",
+        "category": "cross_document_comparison",
+        "split": "test",
+        "first_rank": 1,
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": true,
+        "latency_ms": 34.34,
+        "top_pages": [
+          "standard-chartered-full-year-2025-press-release.pdf:p.17",
+          "standard-chartered-full-year-2025-press-release.pdf:p.36",
+          "standard-chartered-full-year-2025-press-release.pdf:p.17"
+        ]
+      },
+      {
+        "question_id": "FIN-CM-07",
+        "category": "cross_document_comparison",
+        "split": "test",
+        "first_rank": 1,
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": true,
+        "latency_ms": 28.16,
+        "top_pages": [
+          "standard-chartered-full-year-2025-press-release.pdf:p.4",
+          "hsbc-strategic-report-2025.pdf:p.11",
+          "hsbc-strategic-report-2025.pdf:p.9"
+        ]
+      },
+      {
+        "question_id": "FIN-CM-08",
+        "category": "cross_document_comparison",
+        "split": "test",
+        "first_rank": 4,
+        "hit_at_1": false,
+        "hit_at_3": false,
+        "hit_at_k": true,
+        "mrr_at_k": 0.25,
+        "recall_at_k": 0.5,
+        "dual_doc_hit": false,
+        "latency_ms": 30.58,
+        "top_pages": [
+          "standard-chartered-full-year-2025-press-release.pdf:p.4",
+          "standard-chartered-full-year-2025-press-release.pdf:p.24",
+          "standard-chartered-full-year-2025-press-release.pdf:p.24"
+        ]
+      },
+      {
+        "question_id": "FIN-CM-09",
+        "category": "cross_document_comparison",
+        "split": "test",
+        "first_rank": 1,
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": true,
+        "latency_ms": 34.78,
+        "top_pages": [
+          "hsbc-strategic-report-2025.pdf:p.32",
+          "standard-chartered-full-year-2025-press-release.pdf:p.36",
+          "standard-chartered-full-year-2025-press-release.pdf:p.36"
+        ]
+      },
+      {
+        "question_id": "FIN-CM-10",
+        "category": "cross_document_comparison",
+        "split": "test",
+        "first_rank": 1,
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": true,
+        "latency_ms": 29.3,
+        "top_pages": [
+          "standard-chartered-full-year-2025-press-release.pdf:p.57",
+          "hsbc-strategic-report-2025.pdf:p.34",
+          "hsbc-strategic-report-2025.pdf:p.29"
+        ]
+      },
+      {
+        "question_id": "FIN-RQ-03",
+        "category": "risk_qualitative",
+        "split": "test",
+        "first_rank": 1,
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 25.99,
+        "top_pages": [
+          "hsbc-strategic-report-2025.pdf:p.6",
+          "hsbc-strategic-report-2025.pdf:p.7",
+          "hsbc-strategic-report-2025.pdf:p.7"
+        ]
+      },
+      {
+        "question_id": "FIN-RQ-04",
+        "category": "risk_qualitative",
+        "split": "test",
+        "first_rank": 1,
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 27.64,
+        "top_pages": [
+          "hsbc-strategic-report-2025.pdf:p.28",
+          "hsbc-strategic-report-2025.pdf:p.34",
+          "hsbc-strategic-report-2025.pdf:p.27"
+        ]
+      },
+      {
+        "question_id": "FIN-RQ-05",
+        "category": "risk_qualitative",
+        "split": "test",
+        "first_rank": 1,
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 28.76,
+        "top_pages": [
+          "hsbc-strategic-report-2025.pdf:p.33",
+          "hsbc-strategic-report-2025.pdf:p.34",
+          "hsbc-strategic-report-2025.pdf:p.33"
+        ]
+      },
+      {
+        "question_id": "FIN-RQ-06",
+        "category": "risk_qualitative",
+        "split": "test",
+        "first_rank": 1,
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 29.63,
+        "top_pages": [
+          "hsbc-strategic-report-2025.pdf:p.34",
+          "hsbc-strategic-report-2025.pdf:p.34",
+          "hsbc-strategic-report-2025.pdf:p.2"
+        ]
+      },
+      {
+        "question_id": "FIN-RQ-07",
+        "category": "risk_qualitative",
+        "split": "test",
+        "first_rank": 1,
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 26.8,
+        "top_pages": [
+          "hsbc-strategic-report-2025.pdf:p.5",
+          "hsbc-strategic-report-2025.pdf:p.5",
+          "hsbc-strategic-report-2025.pdf:p.5"
+        ]
+      },
+      {
+        "question_id": "FIN-RQ-08",
+        "category": "risk_qualitative",
+        "split": "test",
+        "first_rank": 1,
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 26.12,
+        "top_pages": [
+          "standard-chartered-full-year-2025-press-release.pdf:p.37",
+          "standard-chartered-full-year-2025-press-release.pdf:p.37",
+          "standard-chartered-full-year-2025-press-release.pdf:p.38"
+        ]
+      },
+      {
+        "question_id": "FIN-RQ-09",
+        "category": "risk_qualitative",
+        "split": "test",
+        "first_rank": 1,
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 32.1,
+        "top_pages": [
+          "standard-chartered-full-year-2025-press-release.pdf:p.36",
+          "standard-chartered-full-year-2025-press-release.pdf:p.40",
+          "standard-chartered-full-year-2025-press-release.pdf:p.41"
+        ]
+      },
+      {
+        "question_id": "FIN-RQ-10",
+        "category": "risk_qualitative",
+        "split": "test",
+        "first_rank": 1,
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 26.87,
+        "top_pages": [
+          "standard-chartered-full-year-2025-press-release.pdf:p.36",
+          "standard-chartered-full-year-2025-press-release.pdf:p.36",
+          "standard-chartered-full-year-2025-press-release.pdf:p.36"
+        ]
+      }
+    ]
+  },
+  "pure_ce": {
+    "count": 40,
+    "hit_at_1": 0.475,
+    "hit_at_3": 0.825,
+    "hit_at_k": 0.95,
+    "mrr_at_k": 0.6496,
+    "recall_at_k": 0.925,
+    "dual_doc_hit_at_k": 0.625,
+    "dual_doc_count": 8,
+    "latency_mean_ms": 2142.84,
+    "latency_p50_ms": 2251.27,
+    "latency_p95_ms": 2547.09,
+    "by_category": {
+      "factual_extraction": {
+        "count": 12,
+        "hit_at_1": 0.5,
+        "hit_at_3": 1.0,
+        "hit_at_k": 1.0,
+        "mrr_at_k": 0.7083,
+        "recall_at_k": 1.0
+      },
+      "financial_calculation": {
+        "count": 12,
+        "hit_at_1": 0.25,
+        "hit_at_3": 0.5833,
+        "hit_at_k": 0.9167,
+        "mrr_at_k": 0.4361,
+        "recall_at_k": 0.9167
+      },
+      "cross_document_comparison": {
+        "count": 8,
+        "hit_at_1": 0.5,
+        "hit_at_3": 0.875,
+        "hit_at_k": 0.875,
+        "mrr_at_k": 0.6875,
+        "recall_at_k": 0.75
+      },
+      "risk_qualitative": {
+        "count": 8,
+        "hit_at_1": 0.75,
+        "hit_at_3": 0.875,
+        "hit_at_k": 1.0,
+        "mrr_at_k": 0.8438,
+        "recall_at_k": 1.0
+      }
+    },
+    "rows": [
+      {
+        "question_id": "FIN-FE-04",
+        "category": "factual_extraction",
+        "split": "test",
+        "first_rank": 3,
+        "hit_at_1": false,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 0.3333333333333333,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 1462.19,
+        "top_pages": [
+          "hsbc-strategic-report-2025.pdf:p.12",
+          "hsbc-strategic-report-2025.pdf:p.21",
+          "hsbc-strategic-report-2025.pdf:p.16"
+        ]
+      },
+      {
+        "question_id": "FIN-FE-05",
+        "category": "factual_extraction",
+        "split": "test",
+        "first_rank": 3,
+        "hit_at_1": false,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 0.3333333333333333,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 1720.06,
+        "top_pages": [
+          "hsbc-strategic-report-2025.pdf:p.4",
+          "hsbc-strategic-report-2025.pdf:p.7",
+          "hsbc-strategic-report-2025.pdf:p.15"
+        ]
+      },
+      {
+        "question_id": "FIN-FE-06",
+        "category": "factual_extraction",
+        "split": "test",
+        "first_rank": 1,
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 2245.07,
+        "top_pages": [
+          "hsbc-strategic-report-2025.pdf:p.17",
+          "hsbc-strategic-report-2025.pdf:p.5",
+          "hsbc-strategic-report-2025.pdf:p.17"
+        ]
+      },
+      {
+        "question_id": "FIN-FE-07",
+        "category": "factual_extraction",
+        "split": "test",
+        "first_rank": 1,
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 2317.4,
+        "top_pages": [
+          "hsbc-strategic-report-2025.pdf:p.15",
+          "hsbc-strategic-report-2025.pdf:p.17",
+          "hsbc-strategic-report-2025.pdf:p.19"
+        ]
+      },
+      {
+        "question_id": "FIN-FE-08",
+        "category": "factual_extraction",
+        "split": "test",
+        "first_rank": 3,
+        "hit_at_1": false,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 0.3333333333333333,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 2252.38,
+        "top_pages": [
+          "hsbc-strategic-report-2025.pdf:p.4",
+          "hsbc-strategic-report-2025.pdf:p.7",
+          "hsbc-strategic-report-2025.pdf:p.15"
+        ]
+      },
+      {
+        "question_id": "FIN-FE-09",
+        "category": "factual_extraction",
+        "split": "test",
+        "first_rank": 2,
+        "hit_at_1": false,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 0.5,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 2175.29,
+        "top_pages": [
+          "hsbc-strategic-report-2025.pdf:p.7",
+          "hsbc-strategic-report-2025.pdf:p.17",
+          "hsbc-strategic-report-2025.pdf:p.17"
+        ]
+      },
+      {
+        "question_id": "FIN-FE-10",
+        "category": "factual_extraction",
+        "split": "test",
+        "first_rank": 1,
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 2253.77,
+        "top_pages": [
+          "hsbc-strategic-report-2025.pdf:p.18",
+          "hsbc-strategic-report-2025.pdf:p.11",
+          "hsbc-strategic-report-2025.pdf:p.19"
+        ]
+      },
+      {
+        "question_id": "FIN-FE-11",
+        "category": "factual_extraction",
+        "split": "test",
+        "first_rank": 2,
+        "hit_at_1": false,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 0.5,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 2476.55,
+        "top_pages": [
+          "standard-chartered-full-year-2025-press-release.pdf:p.53",
+          "standard-chartered-full-year-2025-press-release.pdf:p.5",
+          "standard-chartered-full-year-2025-press-release.pdf:p.15"
+        ]
+      },
+      {
+        "question_id": "FIN-FE-12",
+        "category": "factual_extraction",
+        "split": "test",
+        "first_rank": 1,
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 2445.4,
+        "top_pages": [
+          "standard-chartered-full-year-2025-press-release.pdf:p.18",
+          "standard-chartered-full-year-2025-press-release.pdf:p.37",
+          "standard-chartered-full-year-2025-press-release.pdf:p.17"
+        ]
+      },
+      {
+        "question_id": "FIN-FE-13",
+        "category": "factual_extraction",
+        "split": "test",
+        "first_rank": 1,
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 2542.18,
+        "top_pages": [
+          "standard-chartered-full-year-2025-press-release.pdf:p.12",
+          "standard-chartered-full-year-2025-press-release.pdf:p.3",
+          "standard-chartered-full-year-2025-press-release.pdf:p.19"
+        ]
+      },
+      {
+        "question_id": "FIN-FE-14",
+        "category": "factual_extraction",
+        "split": "test",
+        "first_rank": 1,
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 2546.33,
+        "top_pages": [
+          "standard-chartered-full-year-2025-press-release.pdf:p.19",
+          "standard-chartered-full-year-2025-press-release.pdf:p.49",
+          "standard-chartered-full-year-2025-press-release.pdf:p.51"
+        ]
+      },
+      {
+        "question_id": "FIN-FE-15",
+        "category": "factual_extraction",
+        "split": "test",
+        "first_rank": 2,
+        "hit_at_1": false,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 0.5,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 2561.6,
+        "top_pages": [
+          "hsbc-annual-report-and-accounts-2025.pdf:p.299",
+          "hsbc-annual-report-and-accounts-2025.pdf:p.296",
+          "hsbc-annual-report-and-accounts-2025.pdf:p.234"
+        ]
+      },
+      {
+        "question_id": "FIN-FC-04",
+        "category": "financial_calculation",
+        "split": "test",
+        "first_rank": 5,
+        "hit_at_1": false,
+        "hit_at_3": false,
+        "hit_at_k": true,
+        "mrr_at_k": 0.2,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 2256.02,
+        "top_pages": [
+          "hsbc-strategic-report-2025.pdf:p.21",
+          "hsbc-strategic-report-2025.pdf:p.15",
+          "hsbc-strategic-report-2025.pdf:p.21"
+        ]
+      },
+      {
+        "question_id": "FIN-FC-05",
+        "category": "financial_calculation",
+        "split": "test",
+        "first_rank": 3,
+        "hit_at_1": false,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 0.3333333333333333,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 2224.01,
+        "top_pages": [
+          "hsbc-strategic-report-2025.pdf:p.17",
+          "hsbc-strategic-report-2025.pdf:p.15",
+          "hsbc-strategic-report-2025.pdf:p.16"
+        ]
+      },
+      {
+        "question_id": "FIN-FC-06",
+        "category": "financial_calculation",
+        "split": "test",
+        "first_rank": 2,
+        "hit_at_1": false,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 0.5,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 2212.21,
+        "top_pages": [
+          "hsbc-strategic-report-2025.pdf:p.5",
+          "hsbc-strategic-report-2025.pdf:p.16",
+          "hsbc-strategic-report-2025.pdf:p.20"
+        ]
+      },
+      {
+        "question_id": "FIN-FC-07",
+        "category": "financial_calculation",
+        "split": "test",
+        "first_rank": 3,
+        "hit_at_1": false,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 0.3333333333333333,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 2308.18,
+        "top_pages": [
+          "hsbc-strategic-report-2025.pdf:p.14",
+          "hsbc-strategic-report-2025.pdf:p.21",
+          "hsbc-strategic-report-2025.pdf:p.16"
+        ]
+      },
+      {
+        "question_id": "FIN-FC-08",
+        "category": "financial_calculation",
+        "split": "test",
+        "first_rank": 1,
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 2293.12,
+        "top_pages": [
+          "hsbc-strategic-report-2025.pdf:p.17",
+          "hsbc-strategic-report-2025.pdf:p.5",
+          "hsbc-strategic-report-2025.pdf:p.17"
+        ]
+      },
+      {
+        "question_id": "FIN-FC-09",
+        "category": "financial_calculation",
+        "split": "test",
+        "first_rank": 1,
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 2250.39,
+        "top_pages": [
+          "hsbc-strategic-report-2025.pdf:p.16",
+          "hsbc-strategic-report-2025.pdf:p.15",
+          "hsbc-strategic-report-2025.pdf:p.15"
+        ]
+      },
+      {
+        "question_id": "FIN-FC-10",
+        "category": "financial_calculation",
+        "split": "test",
+        "first_rank": 5,
+        "hit_at_1": false,
+        "hit_at_3": false,
+        "hit_at_k": true,
+        "mrr_at_k": 0.2,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 2439.02,
+        "top_pages": [
+          "hsbc-annual-report-and-accounts-2025.pdf:p.299",
+          "hsbc-annual-report-and-accounts-2025.pdf:p.233",
+          "hsbc-annual-report-and-accounts-2025.pdf:p.234"
+        ]
+      },
+      {
+        "question_id": "FIN-FC-11",
+        "category": "financial_calculation",
+        "split": "test",
+        "first_rank": 3,
+        "hit_at_1": false,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 0.3333333333333333,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 2219.47,
+        "top_pages": [
+          "hsbc-strategic-report-2025.pdf:p.17",
+          "hsbc-strategic-report-2025.pdf:p.32",
+          "hsbc-strategic-report-2025.pdf:p.15"
+        ]
+      },
+      {
+        "question_id": "FIN-FC-12",
+        "category": "financial_calculation",
+        "split": "test",
+        "first_rank": null,
+        "hit_at_1": false,
+        "hit_at_3": false,
+        "hit_at_k": false,
+        "mrr_at_k": 0.0,
+        "recall_at_k": 0.0,
+        "dual_doc_hit": null,
+        "latency_ms": 2385.09,
+        "top_pages": [
+          "standard-chartered-full-year-2025-press-release.pdf:p.3",
+          "standard-chartered-full-year-2025-press-release.pdf:p.19",
+          "standard-chartered-full-year-2025-press-release.pdf:p.11"
+        ]
+      },
+      {
+        "question_id": "FIN-FC-13",
+        "category": "financial_calculation",
+        "split": "test",
+        "first_rank": 6,
+        "hit_at_1": false,
+        "hit_at_3": false,
+        "hit_at_k": true,
+        "mrr_at_k": 0.16666666666666666,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 2238.86,
+        "top_pages": [
+          "standard-chartered-full-year-2025-press-release.pdf:p.61",
+          "standard-chartered-full-year-2025-press-release.pdf:p.51",
+          "standard-chartered-full-year-2025-press-release.pdf:p.17"
+        ]
+      },
+      {
+        "question_id": "FIN-FC-14",
+        "category": "financial_calculation",
+        "split": "test",
+        "first_rank": 6,
+        "hit_at_1": false,
+        "hit_at_3": false,
+        "hit_at_k": true,
+        "mrr_at_k": 0.16666666666666666,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 1995.72,
+        "top_pages": [
+          "standard-chartered-full-year-2025-press-release.pdf:p.35",
+          "standard-chartered-full-year-2025-press-release.pdf:p.15",
+          "standard-chartered-full-year-2025-press-release.pdf:p.33"
+        ]
+      },
+      {
+        "question_id": "FIN-FC-15",
+        "category": "financial_calculation",
+        "split": "test",
+        "first_rank": 1,
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 2443.14,
+        "top_pages": [
+          "standard-chartered-full-year-2025-press-release.pdf:p.19",
+          "standard-chartered-full-year-2025-press-release.pdf:p.49",
+          "standard-chartered-full-year-2025-press-release.pdf:p.19"
+        ]
+      },
+      {
+        "question_id": "FIN-CM-03",
+        "category": "cross_document_comparison",
+        "split": "test",
+        "first_rank": null,
+        "hit_at_1": false,
+        "hit_at_3": false,
+        "hit_at_k": false,
+        "mrr_at_k": 0.0,
+        "recall_at_k": 0.0,
+        "dual_doc_hit": false,
+        "latency_ms": 2414.42,
+        "top_pages": [
+          "hsbc-strategic-report-2025.pdf:p.14",
+          "standard-chartered-full-year-2025-press-release.pdf:p.34",
+          "hsbc-strategic-report-2025.pdf:p.3"
+        ]
+      },
+      {
+        "question_id": "FIN-CM-04",
+        "category": "cross_document_comparison",
+        "split": "test",
+        "first_rank": 1,
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": true,
+        "latency_ms": 2370.18,
+        "top_pages": [
+          "hsbc-strategic-report-2025.pdf:p.16",
+          "standard-chartered-full-year-2025-press-release.pdf:p.3",
+          "standard-chartered-full-year-2025-press-release.pdf:p.32"
+        ]
+      },
+      {
+        "question_id": "FIN-CM-05",
+        "category": "cross_document_comparison",
+        "split": "test",
+        "first_rank": 2,
+        "hit_at_1": false,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 0.5,
+        "recall_at_k": 0.5,
+        "dual_doc_hit": false,
+        "latency_ms": 2231.3,
+        "top_pages": [
+          "standard-chartered-full-year-2025-press-release.pdf:p.63",
+          "hsbc-strategic-report-2025.pdf:p.15",
+          "standard-chartered-full-year-2025-press-release.pdf:p.3"
+        ]
+      },
+      {
+        "question_id": "FIN-CM-06",
+        "category": "cross_document_comparison",
+        "split": "test",
+        "first_rank": 1,
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": true,
+        "latency_ms": 2566.68,
+        "top_pages": [
+          "standard-chartered-full-year-2025-press-release.pdf:p.17",
+          "standard-chartered-full-year-2025-press-release.pdf:p.36",
+          "standard-chartered-full-year-2025-press-release.pdf:p.17"
+        ]
+      },
+      {
+        "question_id": "FIN-CM-07",
+        "category": "cross_document_comparison",
+        "split": "test",
+        "first_rank": 1,
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": true,
+        "latency_ms": 2124.38,
+        "top_pages": [
+          "standard-chartered-full-year-2025-press-release.pdf:p.4",
+          "hsbc-strategic-report-2025.pdf:p.9",
+          "hsbc-strategic-report-2025.pdf:p.5"
+        ]
+      },
+      {
+        "question_id": "FIN-CM-08",
+        "category": "cross_document_comparison",
+        "split": "test",
+        "first_rank": 2,
+        "hit_at_1": false,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 0.5,
+        "recall_at_k": 0.5,
+        "dual_doc_hit": false,
+        "latency_ms": 1462.84,
+        "top_pages": [
+          "hsbc-strategic-report-2025.pdf:p.5",
+          "standard-chartered-full-year-2025-press-release.pdf:p.3",
+          "standard-chartered-full-year-2025-press-release.pdf:p.4"
+        ]
+      },
+      {
+        "question_id": "FIN-CM-09",
+        "category": "cross_document_comparison",
+        "split": "test",
+        "first_rank": 1,
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": true,
+        "latency_ms": 1525.54,
+        "top_pages": [
+          "hsbc-strategic-report-2025.pdf:p.32",
+          "standard-chartered-full-year-2025-press-release.pdf:p.36",
+          "hsbc-strategic-report-2025.pdf:p.7"
+        ]
+      },
+      {
+        "question_id": "FIN-CM-10",
+        "category": "cross_document_comparison",
+        "split": "test",
+        "first_rank": 2,
+        "hit_at_1": false,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 0.5,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": true,
+        "latency_ms": 2103.26,
+        "top_pages": [
+          "hsbc-strategic-report-2025.pdf:p.31",
+          "standard-chartered-full-year-2025-press-release.pdf:p.57",
+          "hsbc-strategic-report-2025.pdf:p.34"
+        ]
+      },
+      {
+        "question_id": "FIN-RQ-03",
+        "category": "risk_qualitative",
+        "split": "test",
+        "first_rank": 1,
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 1600.05,
+        "top_pages": [
+          "hsbc-strategic-report-2025.pdf:p.7",
+          "hsbc-strategic-report-2025.pdf:p.6",
+          "hsbc-strategic-report-2025.pdf:p.7"
+        ]
+      },
+      {
+        "question_id": "FIN-RQ-04",
+        "category": "risk_qualitative",
+        "split": "test",
+        "first_rank": 4,
+        "hit_at_1": false,
+        "hit_at_3": false,
+        "hit_at_k": true,
+        "mrr_at_k": 0.25,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 1463.74,
+        "top_pages": [
+          "hsbc-strategic-report-2025.pdf:p.8",
+          "hsbc-strategic-report-2025.pdf:p.8",
+          "hsbc-strategic-report-2025.pdf:p.27"
+        ]
+      },
+      {
+        "question_id": "FIN-RQ-05",
+        "category": "risk_qualitative",
+        "split": "test",
+        "first_rank": 2,
+        "hit_at_1": false,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 0.5,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 1452.71,
+        "top_pages": [
+          "hsbc-strategic-report-2025.pdf:p.34",
+          "hsbc-strategic-report-2025.pdf:p.33",
+          "hsbc-strategic-report-2025.pdf:p.33"
+        ]
+      },
+      {
+        "question_id": "FIN-RQ-06",
+        "category": "risk_qualitative",
+        "split": "test",
+        "first_rank": 1,
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 1358.7,
+        "top_pages": [
+          "hsbc-strategic-report-2025.pdf:p.34",
+          "hsbc-strategic-report-2025.pdf:p.34",
+          "hsbc-strategic-report-2025.pdf:p.34"
+        ]
+      },
+      {
+        "question_id": "FIN-RQ-07",
+        "category": "risk_qualitative",
+        "split": "test",
+        "first_rank": 1,
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 1816.11,
+        "top_pages": [
+          "hsbc-strategic-report-2025.pdf:p.5",
+          "hsbc-strategic-report-2025.pdf:p.31",
+          "hsbc-strategic-report-2025.pdf:p.5"
+        ]
+      },
+      {
+        "question_id": "FIN-RQ-08",
+        "category": "risk_qualitative",
+        "split": "test",
+        "first_rank": 1,
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 2310.29,
+        "top_pages": [
+          "standard-chartered-full-year-2025-press-release.pdf:p.37",
+          "standard-chartered-full-year-2025-press-release.pdf:p.37",
+          "standard-chartered-full-year-2025-press-release.pdf:p.38"
+        ]
+      },
+      {
+        "question_id": "FIN-RQ-09",
+        "category": "risk_qualitative",
+        "split": "test",
+        "first_rank": 1,
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 2397.98,
+        "top_pages": [
+          "standard-chartered-full-year-2025-press-release.pdf:p.36",
+          "standard-chartered-full-year-2025-press-release.pdf:p.40",
+          "standard-chartered-full-year-2025-press-release.pdf:p.41"
+        ]
+      },
+      {
+        "question_id": "FIN-RQ-10",
+        "category": "risk_qualitative",
+        "split": "test",
+        "first_rank": 1,
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 2252.15,
+        "top_pages": [
+          "standard-chartered-full-year-2025-press-release.pdf:p.36",
+          "standard-chartered-full-year-2025-press-release.pdf:p.36",
+          "standard-chartered-full-year-2025-press-release.pdf:p.17"
+        ]
+      }
+    ]
+  },
+  "fused_rrf_ce": {
+    "count": 40,
+    "hit_at_1": 0.75,
+    "hit_at_3": 0.9,
+    "hit_at_k": 0.95,
+    "mrr_at_k": 0.8279,
+    "recall_at_k": 0.925,
+    "dual_doc_hit_at_k": 0.625,
+    "dual_doc_count": 8,
+    "latency_mean_ms": 2296.0,
+    "latency_p50_ms": 2390.59,
+    "latency_p95_ms": 2893.15,
+    "by_category": {
+      "factual_extraction": {
+        "count": 12,
+        "hit_at_1": 0.8333,
+        "hit_at_3": 0.9167,
+        "hit_at_k": 0.9167,
+        "mrr_at_k": 0.875,
+        "recall_at_k": 0.9167
+      },
+      "financial_calculation": {
+        "count": 12,
+        "hit_at_1": 0.5833,
+        "hit_at_3": 0.9167,
+        "hit_at_k": 1.0,
+        "mrr_at_k": 0.7431,
+        "recall_at_k": 1.0
+      },
+      "cross_document_comparison": {
+        "count": 8,
+        "hit_at_1": 0.625,
+        "hit_at_3": 0.75,
+        "hit_at_k": 0.875,
+        "mrr_at_k": 0.7125,
+        "recall_at_k": 0.75
+      },
+      "risk_qualitative": {
+        "count": 8,
+        "hit_at_1": 1.0,
+        "hit_at_3": 1.0,
+        "hit_at_k": 1.0,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0
+      }
+    },
+    "rows": [
+      {
+        "question_id": "FIN-FE-04",
+        "category": "factual_extraction",
+        "split": "test",
+        "first_rank": 1,
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 2239.96,
+        "top_pages": [
+          "hsbc-strategic-report-2025.pdf:p.16",
+          "hsbc-strategic-report-2025.pdf:p.21",
+          "hsbc-strategic-report-2025.pdf:p.18"
+        ]
+      },
+      {
+        "question_id": "FIN-FE-05",
+        "category": "factual_extraction",
+        "split": "test",
+        "first_rank": 1,
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 2512.67,
+        "top_pages": [
+          "hsbc-strategic-report-2025.pdf:p.15",
+          "hsbc-strategic-report-2025.pdf:p.7",
+          "hsbc-strategic-report-2025.pdf:p.4"
+        ]
+      },
+      {
+        "question_id": "FIN-FE-06",
+        "category": "factual_extraction",
+        "split": "test",
+        "first_rank": 1,
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 2360.75,
+        "top_pages": [
+          "hsbc-strategic-report-2025.pdf:p.17",
+          "hsbc-strategic-report-2025.pdf:p.17",
+          "hsbc-strategic-report-2025.pdf:p.5"
+        ]
+      },
+      {
+        "question_id": "FIN-FE-07",
+        "category": "factual_extraction",
+        "split": "test",
+        "first_rank": 1,
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 2115.41,
+        "top_pages": [
+          "hsbc-strategic-report-2025.pdf:p.15",
+          "hsbc-strategic-report-2025.pdf:p.17",
+          "hsbc-strategic-report-2025.pdf:p.15"
+        ]
+      },
+      {
+        "question_id": "FIN-FE-08",
+        "category": "factual_extraction",
+        "split": "test",
+        "first_rank": 2,
+        "hit_at_1": false,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 0.5,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 2585.56,
+        "top_pages": [
+          "hsbc-strategic-report-2025.pdf:p.7",
+          "hsbc-strategic-report-2025.pdf:p.15",
+          "hsbc-strategic-report-2025.pdf:p.4"
+        ]
+      },
+      {
+        "question_id": "FIN-FE-09",
+        "category": "factual_extraction",
+        "split": "test",
+        "first_rank": 1,
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 2279.34,
+        "top_pages": [
+          "hsbc-strategic-report-2025.pdf:p.17",
+          "hsbc-strategic-report-2025.pdf:p.17",
+          "hsbc-strategic-report-2025.pdf:p.16"
+        ]
+      },
+      {
+        "question_id": "FIN-FE-10",
+        "category": "factual_extraction",
+        "split": "test",
+        "first_rank": 1,
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 2345.95,
+        "top_pages": [
+          "hsbc-strategic-report-2025.pdf:p.18",
+          "hsbc-strategic-report-2025.pdf:p.24",
+          "hsbc-strategic-report-2025.pdf:p.11"
+        ]
+      },
+      {
+        "question_id": "FIN-FE-11",
+        "category": "factual_extraction",
+        "split": "test",
+        "first_rank": null,
+        "hit_at_1": false,
+        "hit_at_3": false,
+        "hit_at_k": false,
+        "mrr_at_k": 0.0,
+        "recall_at_k": 0.0,
+        "dual_doc_hit": null,
+        "latency_ms": 2378.66,
+        "top_pages": [
+          "standard-chartered-full-year-2025-press-release.pdf:p.53",
+          "standard-chartered-full-year-2025-press-release.pdf:p.15",
+          "standard-chartered-full-year-2025-press-release.pdf:p.13"
+        ]
+      },
+      {
+        "question_id": "FIN-FE-12",
+        "category": "factual_extraction",
+        "split": "test",
+        "first_rank": 1,
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 2549.52,
+        "top_pages": [
+          "standard-chartered-full-year-2025-press-release.pdf:p.18",
+          "standard-chartered-full-year-2025-press-release.pdf:p.37",
+          "standard-chartered-full-year-2025-press-release.pdf:p.18"
+        ]
+      },
+      {
+        "question_id": "FIN-FE-13",
+        "category": "factual_extraction",
+        "split": "test",
+        "first_rank": 1,
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 2543.49,
+        "top_pages": [
+          "standard-chartered-full-year-2025-press-release.pdf:p.12",
+          "standard-chartered-full-year-2025-press-release.pdf:p.19",
+          "standard-chartered-full-year-2025-press-release.pdf:p.3"
+        ]
+      },
+      {
+        "question_id": "FIN-FE-14",
+        "category": "factual_extraction",
+        "split": "test",
+        "first_rank": 1,
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 2546.23,
+        "top_pages": [
+          "standard-chartered-full-year-2025-press-release.pdf:p.19",
+          "standard-chartered-full-year-2025-press-release.pdf:p.51",
+          "standard-chartered-full-year-2025-press-release.pdf:p.51"
+        ]
+      },
+      {
+        "question_id": "FIN-FE-15",
+        "category": "factual_extraction",
+        "split": "test",
+        "first_rank": 1,
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 2891.55,
+        "top_pages": [
+          "hsbc-annual-report-and-accounts-2025.pdf:p.296",
+          "hsbc-annual-report-and-accounts-2025.pdf:p.299",
+          "hsbc-annual-report-and-accounts-2025.pdf:p.296"
+        ]
+      },
+      {
+        "question_id": "FIN-FC-04",
+        "category": "financial_calculation",
+        "split": "test",
+        "first_rank": 1,
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 2531.72,
+        "top_pages": [
+          "hsbc-strategic-report-2025.pdf:p.16",
+          "hsbc-strategic-report-2025.pdf:p.15",
+          "hsbc-strategic-report-2025.pdf:p.4"
+        ]
+      },
+      {
+        "question_id": "FIN-FC-05",
+        "category": "financial_calculation",
+        "split": "test",
+        "first_rank": 1,
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 2518.34,
+        "top_pages": [
+          "hsbc-strategic-report-2025.pdf:p.16",
+          "hsbc-strategic-report-2025.pdf:p.16",
+          "hsbc-strategic-report-2025.pdf:p.4"
+        ]
+      },
+      {
+        "question_id": "FIN-FC-06",
+        "category": "financial_calculation",
+        "split": "test",
+        "first_rank": 1,
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 2334.92,
+        "top_pages": [
+          "hsbc-strategic-report-2025.pdf:p.16",
+          "hsbc-strategic-report-2025.pdf:p.4",
+          "hsbc-strategic-report-2025.pdf:p.18"
+        ]
+      },
+      {
+        "question_id": "FIN-FC-07",
+        "category": "financial_calculation",
+        "split": "test",
+        "first_rank": 2,
+        "hit_at_1": false,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 0.5,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 2492.85,
+        "top_pages": [
+          "hsbc-strategic-report-2025.pdf:p.14",
+          "hsbc-strategic-report-2025.pdf:p.16",
+          "hsbc-strategic-report-2025.pdf:p.21"
+        ]
+      },
+      {
+        "question_id": "FIN-FC-08",
+        "category": "financial_calculation",
+        "split": "test",
+        "first_rank": 1,
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 2498.9,
+        "top_pages": [
+          "hsbc-strategic-report-2025.pdf:p.17",
+          "hsbc-strategic-report-2025.pdf:p.5",
+          "hsbc-strategic-report-2025.pdf:p.15"
+        ]
+      },
+      {
+        "question_id": "FIN-FC-09",
+        "category": "financial_calculation",
+        "split": "test",
+        "first_rank": 1,
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 2766.13,
+        "top_pages": [
+          "hsbc-strategic-report-2025.pdf:p.16",
+          "hsbc-strategic-report-2025.pdf:p.15",
+          "hsbc-strategic-report-2025.pdf:p.15"
+        ]
+      },
+      {
+        "question_id": "FIN-FC-10",
+        "category": "financial_calculation",
+        "split": "test",
+        "first_rank": 2,
+        "hit_at_1": false,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 0.5,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 3141.51,
+        "top_pages": [
+          "hsbc-annual-report-and-accounts-2025.pdf:p.299",
+          "hsbc-annual-report-and-accounts-2025.pdf:p.296",
+          "hsbc-annual-report-and-accounts-2025.pdf:p.233"
+        ]
+      },
+      {
+        "question_id": "FIN-FC-11",
+        "category": "financial_calculation",
+        "split": "test",
+        "first_rank": 3,
+        "hit_at_1": false,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 0.3333333333333333,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 2379.57,
+        "top_pages": [
+          "hsbc-strategic-report-2025.pdf:p.17",
+          "hsbc-strategic-report-2025.pdf:p.17",
+          "hsbc-strategic-report-2025.pdf:p.15"
+        ]
+      },
+      {
+        "question_id": "FIN-FC-12",
+        "category": "financial_calculation",
+        "split": "test",
+        "first_rank": 4,
+        "hit_at_1": false,
+        "hit_at_3": false,
+        "hit_at_k": true,
+        "mrr_at_k": 0.25,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 2717.07,
+        "top_pages": [
+          "standard-chartered-full-year-2025-press-release.pdf:p.19",
+          "standard-chartered-full-year-2025-press-release.pdf:p.27",
+          "standard-chartered-full-year-2025-press-release.pdf:p.13"
+        ]
+      },
+      {
+        "question_id": "FIN-FC-13",
+        "category": "financial_calculation",
+        "split": "test",
+        "first_rank": 1,
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 2428.28,
+        "top_pages": [
+          "standard-chartered-full-year-2025-press-release.pdf:p.18",
+          "standard-chartered-full-year-2025-press-release.pdf:p.51",
+          "standard-chartered-full-year-2025-press-release.pdf:p.18"
+        ]
+      },
+      {
+        "question_id": "FIN-FC-14",
+        "category": "financial_calculation",
+        "split": "test",
+        "first_rank": 3,
+        "hit_at_1": false,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 0.3333333333333333,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 2031.67,
+        "top_pages": [
+          "standard-chartered-full-year-2025-press-release.pdf:p.35",
+          "standard-chartered-full-year-2025-press-release.pdf:p.46",
+          "standard-chartered-full-year-2025-press-release.pdf:p.16"
+        ]
+      },
+      {
+        "question_id": "FIN-FC-15",
+        "category": "financial_calculation",
+        "split": "test",
+        "first_rank": 1,
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 2923.49,
+        "top_pages": [
+          "standard-chartered-full-year-2025-press-release.pdf:p.19",
+          "standard-chartered-full-year-2025-press-release.pdf:p.51",
+          "standard-chartered-full-year-2025-press-release.pdf:p.19"
+        ]
+      },
+      {
+        "question_id": "FIN-CM-03",
+        "category": "cross_document_comparison",
+        "split": "test",
+        "first_rank": null,
+        "hit_at_1": false,
+        "hit_at_3": false,
+        "hit_at_k": false,
+        "mrr_at_k": 0.0,
+        "recall_at_k": 0.0,
+        "dual_doc_hit": false,
+        "latency_ms": 2432.87,
+        "top_pages": [
+          "standard-chartered-full-year-2025-press-release.pdf:p.34",
+          "hsbc-strategic-report-2025.pdf:p.3",
+          "hsbc-strategic-report-2025.pdf:p.14"
+        ]
+      },
+      {
+        "question_id": "FIN-CM-04",
+        "category": "cross_document_comparison",
+        "split": "test",
+        "first_rank": 2,
+        "hit_at_1": false,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 0.5,
+        "recall_at_k": 0.5,
+        "dual_doc_hit": false,
+        "latency_ms": 2499.3,
+        "top_pages": [
+          "standard-chartered-full-year-2025-press-release.pdf:p.32",
+          "hsbc-strategic-report-2025.pdf:p.16",
+          "standard-chartered-full-year-2025-press-release.pdf:p.11"
+        ]
+      },
+      {
+        "question_id": "FIN-CM-05",
+        "category": "cross_document_comparison",
+        "split": "test",
+        "first_rank": 1,
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": true,
+        "latency_ms": 2397.28,
+        "top_pages": [
+          "hsbc-strategic-report-2025.pdf:p.15",
+          "standard-chartered-full-year-2025-press-release.pdf:p.15",
+          "standard-chartered-full-year-2025-press-release.pdf:p.63"
+        ]
+      },
+      {
+        "question_id": "FIN-CM-06",
+        "category": "cross_document_comparison",
+        "split": "test",
+        "first_rank": 1,
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": true,
+        "latency_ms": 2541.55,
+        "top_pages": [
+          "standard-chartered-full-year-2025-press-release.pdf:p.17",
+          "standard-chartered-full-year-2025-press-release.pdf:p.36",
+          "standard-chartered-full-year-2025-press-release.pdf:p.17"
+        ]
+      },
+      {
+        "question_id": "FIN-CM-07",
+        "category": "cross_document_comparison",
+        "split": "test",
+        "first_rank": 1,
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": true,
+        "latency_ms": 2081.33,
+        "top_pages": [
+          "standard-chartered-full-year-2025-press-release.pdf:p.4",
+          "hsbc-strategic-report-2025.pdf:p.9",
+          "hsbc-strategic-report-2025.pdf:p.5"
+        ]
+      },
+      {
+        "question_id": "FIN-CM-08",
+        "category": "cross_document_comparison",
+        "split": "test",
+        "first_rank": 5,
+        "hit_at_1": false,
+        "hit_at_3": false,
+        "hit_at_k": true,
+        "mrr_at_k": 0.2,
+        "recall_at_k": 0.5,
+        "dual_doc_hit": false,
+        "latency_ms": 1452.7,
+        "top_pages": [
+          "standard-chartered-full-year-2025-press-release.pdf:p.4",
+          "hsbc-strategic-report-2025.pdf:p.5",
+          "standard-chartered-full-year-2025-press-release.pdf:p.24"
+        ]
+      },
+      {
+        "question_id": "FIN-CM-09",
+        "category": "cross_document_comparison",
+        "split": "test",
+        "first_rank": 1,
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": true,
+        "latency_ms": 1427.46,
+        "top_pages": [
+          "hsbc-strategic-report-2025.pdf:p.32",
+          "standard-chartered-full-year-2025-press-release.pdf:p.36",
+          "standard-chartered-full-year-2025-press-release.pdf:p.36"
+        ]
+      },
+      {
+        "question_id": "FIN-CM-10",
+        "category": "cross_document_comparison",
+        "split": "test",
+        "first_rank": 1,
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": true,
+        "latency_ms": 2177.54,
+        "top_pages": [
+          "standard-chartered-full-year-2025-press-release.pdf:p.57",
+          "hsbc-strategic-report-2025.pdf:p.34",
+          "hsbc-strategic-report-2025.pdf:p.2"
+        ]
+      },
+      {
+        "question_id": "FIN-RQ-03",
+        "category": "risk_qualitative",
+        "split": "test",
+        "first_rank": 1,
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 1570.46,
+        "top_pages": [
+          "hsbc-strategic-report-2025.pdf:p.6",
+          "hsbc-strategic-report-2025.pdf:p.7",
+          "hsbc-strategic-report-2025.pdf:p.7"
+        ]
+      },
+      {
+        "question_id": "FIN-RQ-04",
+        "category": "risk_qualitative",
+        "split": "test",
+        "first_rank": 1,
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 1392.15,
+        "top_pages": [
+          "hsbc-strategic-report-2025.pdf:p.28",
+          "hsbc-strategic-report-2025.pdf:p.8",
+          "hsbc-strategic-report-2025.pdf:p.27"
+        ]
+      },
+      {
+        "question_id": "FIN-RQ-05",
+        "category": "risk_qualitative",
+        "split": "test",
+        "first_rank": 1,
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 1414.43,
+        "top_pages": [
+          "hsbc-strategic-report-2025.pdf:p.33",
+          "hsbc-strategic-report-2025.pdf:p.34",
+          "hsbc-strategic-report-2025.pdf:p.2"
+        ]
+      },
+      {
+        "question_id": "FIN-RQ-06",
+        "category": "risk_qualitative",
+        "split": "test",
+        "first_rank": 1,
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 1276.53,
+        "top_pages": [
+          "hsbc-strategic-report-2025.pdf:p.34",
+          "hsbc-strategic-report-2025.pdf:p.34",
+          "hsbc-strategic-report-2025.pdf:p.34"
+        ]
+      },
+      {
+        "question_id": "FIN-RQ-07",
+        "category": "risk_qualitative",
+        "split": "test",
+        "first_rank": 1,
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 1874.53,
+        "top_pages": [
+          "hsbc-strategic-report-2025.pdf:p.5",
+          "hsbc-strategic-report-2025.pdf:p.5",
+          "hsbc-strategic-report-2025.pdf:p.31"
+        ]
+      },
+      {
+        "question_id": "FIN-RQ-08",
+        "category": "risk_qualitative",
+        "split": "test",
+        "first_rank": 1,
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 2383.89,
+        "top_pages": [
+          "standard-chartered-full-year-2025-press-release.pdf:p.37",
+          "standard-chartered-full-year-2025-press-release.pdf:p.37",
+          "standard-chartered-full-year-2025-press-release.pdf:p.38"
+        ]
+      },
+      {
+        "question_id": "FIN-RQ-09",
+        "category": "risk_qualitative",
+        "split": "test",
+        "first_rank": 1,
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 2503.49,
+        "top_pages": [
+          "standard-chartered-full-year-2025-press-release.pdf:p.36",
+          "standard-chartered-full-year-2025-press-release.pdf:p.40",
+          "standard-chartered-full-year-2025-press-release.pdf:p.41"
+        ]
+      },
+      {
+        "question_id": "FIN-RQ-10",
+        "category": "risk_qualitative",
+        "split": "test",
+        "first_rank": 1,
+        "hit_at_1": true,
+        "hit_at_3": true,
+        "hit_at_k": true,
+        "mrr_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "dual_doc_hit": null,
+        "latency_ms": 2300.94,
+        "top_pages": [
+          "standard-chartered-full-year-2025-press-release.pdf:p.36",
+          "standard-chartered-full-year-2025-press-release.pdf:p.36",
+          "standard-chartered-full-year-2025-press-release.pdf:p.36"
+        ]
+      }
+    ]
+  },
+  "paired_fused_vs_rrf": {
+    "hit1_up": 5,
+    "hit1_down": 3,
+    "mrr_up": 7,
+    "mrr_down": 5,
+    "rec_up": 2,
+    "rec_down": 0
+  }
+}

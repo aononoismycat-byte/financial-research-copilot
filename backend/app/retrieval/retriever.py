@@ -17,11 +17,13 @@ import numpy as np
 
 from app.config import Settings
 from app.retrieval.embeddings import Embedder, get_embedder
+from app.retrieval.reranker import Reranker, get_reranker, sigmoid
 from app.storage.db import Database
 
 log = logging.getLogger(__name__)
 
 RRF_K = 60
+_UNSET = object()
 
 _STOPWORDS = set(
     """a an and are as at be by did do does for from had has have how i in is it its of on or
@@ -40,6 +42,7 @@ class RetrievedChunk:
     score: float
     lexical_rank: int | None
     dense_rank: int | None
+    rerank_score: float | None = None
 
 
 def build_fts_query(query: str) -> str:
@@ -81,10 +84,17 @@ dense_cache = _DenseCache()
 
 
 class HybridRetriever:
-    def __init__(self, db: Database, settings: Settings, embedder: Embedder | None = None):
+    def __init__(
+        self,
+        db: Database,
+        settings: Settings,
+        embedder: Embedder | None = None,
+        reranker: Reranker | None | object = _UNSET,
+    ):
         self.db = db
         self.settings = settings
         self.embedder = embedder if embedder is not None else get_embedder(settings)
+        self.reranker: Reranker | None = get_reranker(settings) if reranker is _UNSET else reranker  # type: ignore[assignment]
 
     def _dense(self, query: str, doc_ids: list[str], limit: int) -> list[tuple[str, float]]:
         if self.embedder is None:
@@ -112,7 +122,8 @@ class HybridRetriever:
 
     def search(self, query: str, doc_ids: list[str], top_k: int | None = None) -> list[RetrievedChunk]:
         top_k = top_k or self.settings.retrieval_top_k
-        pool = max(top_k * 4, 20)
+        cand_k = max(top_k, self.settings.reranker_candidates) if self.reranker is not None else top_k
+        pool = max(top_k * 4, cand_k, 20)
         lexical = []
         expr = build_fts_query(query)
         if expr:
@@ -129,15 +140,59 @@ class HybridRetriever:
             fused[cid] = fused.get(cid, 0.0) + 1.0 / (RRF_K + r)
         for cid, r in den_rank.items():
             fused[cid] = fused.get(cid, 0.0) + 1.0 / (RRF_K + r)
-        ranked = sorted(fused.items(), key=lambda x: -x[1])[:top_k]
+        ranked = sorted(fused.items(), key=lambda x: -x[1])[:cand_k]
         chunks = self.db.get_chunks([cid for cid, _ in ranked])
-        out: list[RetrievedChunk] = []
-        for cid, score in ranked:
-            c = chunks.get(cid)
-            if not c:
-                continue
-            out.append(RetrievedChunk(
-                chunk_id=cid, document_id=c["document_id"], page=c["page"], text=c["text"],
-                score=round(score, 6), lexical_rank=lex_rank.get(cid), dense_rank=den_rank.get(cid),
-            ))
-        return out
+        candidates = [(cid, rrf, chunks[cid]) for cid, rrf in ranked if cid in chunks]
+
+        if self.reranker is not None and len(candidates) > 1:
+            rerank_texts = [c["text"] for _, _, c in candidates]
+            w_ce = float(self.settings.reranker_fusion_weight)
+            try:
+                raw_scores = self.reranker.score(query, rerank_texts)
+                if len(raw_scores) == len(candidates):
+                    ce_order = sorted(range(len(candidates)), key=lambda idx: (-float(raw_scores[idx]), idx))
+                    ce_rank = {idx: rk for rk, idx in enumerate(ce_order, start=1)}
+                    rescored: list[tuple[float, float, str, dict, float]] = []
+                    for idx, (cid, _rrf, c) in enumerate(candidates):
+                        rs = float(raw_scores[idx])
+                        if w_ce >= 1.0:
+                            final_score = sigmoid(rs)
+                            sort_key = rs
+                        else:
+                            # 3-signal rank fusion: preserve Stage-1 BM25+Dense table precision while
+                            # promoting high-confidence Cross-Encoder semantic hits.
+                            r_rrf = idx + 1
+                            r_ce = ce_rank[idx]
+                            final_score = (1.0 - w_ce) / (20.0 + r_rrf) + w_ce / (20.0 + r_ce)
+                            sort_key = final_score
+                        rescored.append((sort_key, final_score, cid, c, rs))
+                    rescored.sort(key=lambda x: (-x[0], -x[4]))
+                    return [
+                        RetrievedChunk(
+                            chunk_id=cid,
+                            document_id=c["document_id"],
+                            page=c["page"],
+                            text=c["text"],
+                            score=round(final_score, 6),
+                            lexical_rank=lex_rank.get(cid),
+                            dense_rank=den_rank.get(cid),
+                            rerank_score=round(rs, 4),
+                        )
+                        for _, final_score, cid, c, rs in rescored[:top_k]
+                    ]
+                log.warning("Reranker returned %d scores for %d candidates; keeping Stage-1 RRF", len(raw_scores), len(candidates))
+            except Exception as exc:
+                log.warning("Reranker scoring failed (%s); falling back to Stage-1 RRF order", exc)
+
+        return [
+            RetrievedChunk(
+                chunk_id=cid,
+                document_id=c["document_id"],
+                page=c["page"],
+                text=c["text"],
+                score=round(rrf, 6),
+                lexical_rank=lex_rank.get(cid),
+                dense_rank=den_rank.get(cid),
+            )
+            for cid, rrf, c in candidates[:top_k]
+        ]

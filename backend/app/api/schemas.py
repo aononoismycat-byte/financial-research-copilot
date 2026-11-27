@@ -77,4 +77,5 @@ class HealthResponse(BaseModel):
     llm_provider: str
     llm_model: str
     embedding_provider: str
+    reranker_provider: str = "none"
     documents_ready: int

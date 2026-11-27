@@ -3,6 +3,7 @@
 from app.agent.citations import best_snippet, build_citations, unverified_numbers, validate_citations
 from app.agent.schemas import Evidence
 from app.retrieval.embeddings import HashEmbedder
+from app.retrieval.reranker import get_reranker, sigmoid
 from app.retrieval.retriever import HybridRetriever, build_fts_query
 from app.tools.financial import CalculationResult, MetricInput
 
@@ -96,3 +97,56 @@ def test_unverified_numbers_ignores_percentage_formula_100_and_strips_commas():
     assert unverified_numbers("((68,274 - 65,854) / 65,854) * 100 = +3.67% [E1]", ev, [calc]) == []
     assert unverified_numbers("Revenue grew by 3.67% (100% grounded, × 100) [E1]", ev, [calc]) == []
     assert unverified_numbers("Costs rose by $100m or 31,000, [E1]", ev, [calc]) == ["100", "31,000"]
+
+
+def test_reranker_sigmoid_and_disabled_default(settings):
+    assert sigmoid(0.0) == 0.5
+    assert 0.99 < sigmoid(10.0) <= 1.0
+    assert 0.0 <= sigmoid(-10.0) < 0.01
+    assert sigmoid(500.0) == 1.0
+    assert sigmoid(-500.0) >= 0.0
+    assert get_reranker(settings.model_copy(update={"reranker_provider": "none"})) is None
+
+
+def test_cross_encoder_reranker_pure_and_fused_modes(db, settings, ingest, acme_pdf):
+    doc = ingest(acme_pdf)
+    seen_docs: list[str] = []
+
+    class _KeywordBoostReranker:
+        name = "mock:keyword-boost"
+
+        def score(self, query: str, documents: list[str]) -> list[float]:
+            seen_docs.extend(documents)
+            return [6.0 if "138%" in d else -4.0 for d in documents]
+
+    # Pure Cross-Encoder mode (w_ce=1.0): cross-encoder score dictates rank #1 directly
+    pure_s = settings.model_copy(update={"reranker_fusion_weight": 1.0})
+    r_pure = HybridRetriever(db, pure_s, reranker=_KeywordBoostReranker())
+    hits_pure = r_pure.search("profit before tax 2025", [doc["id"]], top_k=3)
+    assert hits_pure and hits_pure[0].page == 4
+    assert hits_pure[0].rerank_score == 6.0
+    assert hits_pure[0].score > 0.99
+    assert all(0.0 < h.score < 1.0 for h in hits_pure)
+    assert "138%" in hits_pure[0].text and not seen_docs[0].startswith("[")  # verbatim text fed to CE
+
+    # Balanced RRF+CE Rank Fusion mode (w_ce=0.4): retains Stage-1 precision while recording CE logits
+    fused_s = settings.model_copy(update={"reranker_fusion_weight": 0.4})
+    r_fused = HybridRetriever(db, fused_s, reranker=_KeywordBoostReranker())
+    hits_fused = r_fused.search("profit before tax 2025", [doc["id"]], top_k=3)
+    assert hits_fused and any(h.page == 4 and h.rerank_score == 6.0 for h in hits_fused)
+    assert all(h.rerank_score is not None and h.score > 0 for h in hits_fused)
+
+
+def test_reranker_failure_gracefully_falls_back_to_stage1_rrf(db, settings, ingest, acme_pdf):
+    doc = ingest(acme_pdf)
+
+    class _BrokenReranker:
+        name = "mock:broken"
+
+        def score(self, query: str, documents: list[str]) -> list[float]:
+            raise RuntimeError("onnx crash")
+
+    baseline = HybridRetriever(db, settings, reranker=None).search("liquidity coverage ratio", [doc["id"]], top_k=3)
+    fallback = HybridRetriever(db, settings, reranker=_BrokenReranker()).search("liquidity coverage ratio", [doc["id"]], top_k=3)
+    assert [h.chunk_id for h in fallback] == [h.chunk_id for h in baseline]
+    assert all(h.rerank_score is None for h in fallback)

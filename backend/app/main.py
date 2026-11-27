@@ -59,7 +59,9 @@ def create_app() -> FastAPI:
         return HealthResponse(
             status="ok", version=__version__, llm_provider=settings.llm_provider,
             llm_model=settings.llm_model if settings.llm_provider != "extractive" else "none",
-            embedding_provider=settings.embedding_provider, documents_ready=ready,
+            embedding_provider=settings.embedding_provider,
+            reranker_provider=settings.reranker_provider,
+            documents_ready=ready,
         )
 
     app.include_router(documents_router)

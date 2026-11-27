@@ -77,6 +77,12 @@ python eval/compare_runs.py \
   --v1-judge eval/results/live_qwen3_test30_judge.jsonl \
   --v2-judge eval/results/live_qwen3_test30_v2_judge.jsonl \
   --out eval/reports/V1_VS_V2_COMPARISON.md
+# 7. Deterministic Stage-2 Cross-Encoder Retrieval Ablation (0 LLM calls)
+python eval/benchmark_reranker.py --split test \
+  --model jinaai/jina-reranker-v1-turbo-en --candidates 24 --fusion-weight 0.4 \
+  --out-md eval/reports/RERANKER_ABLATION.md \
+  --out-json eval/reports/reranker_ablation.json \
+  --out-svg eval/reports/charts/reranker_ablation.svg
 ```
 
 ## Directory Layout
@@ -84,5 +90,5 @@ python eval/compare_runs.py \
 - `eval/dataset/` — `build_dataset.py`, frozen `financial_qa_v1.jsonl`
 - `eval/baselines/` — `systems.py` (re-exporting A/B/C/D from `backend/app/agent/baselines.py`)
 - `eval/results/` — raw per-question JSONL outputs & manifests (`dry_run_*` separated from `live_*`)
-- `eval/reports/` — `BENCHMARK_REPORT.md`, `ANALYSIS.md`, `V1_VS_V2_COMPARISON.md`, `LOCAL_VS_CLOUD_COMPARISON.md`, `summary.json`, `charts/*.svg`, archived `v1/` baseline, `cloud_deepseek/` (3-way), `cloud_deepseek_4way/` (4-way A/B/C/D), and `local_qwen3_4way/` (4-way A/B/C/D)
-- `eval/verify_dataset.py`, `eval/metrics.py`, `eval/plot_results.py`, `eval/generate_report.py`, `eval/compare_runs.py`, `eval/run_benchmark.py`, `eval/judge.py`
+- `eval/reports/` — `BENCHMARK_REPORT.md`, `ANALYSIS.md`, `V1_VS_V2_COMPARISON.md`, `LOCAL_VS_CLOUD_COMPARISON.md`, `RERANKER_ABLATION.md`, `RERANKER_E2E_COMPARISON.md`, `summary.json`, `charts/*.svg`, archived `v1/` baseline, `cloud_deepseek/` (3-way), `cloud_deepseek_4way/` (4-way A/B/C/D), and `local_qwen3_4way/` (4-way A/B/C/D)
+- `eval/verify_dataset.py`, `eval/metrics.py`, `eval/plot_results.py`, `eval/generate_report.py`, `eval/compare_runs.py`, `eval/benchmark_reranker.py`, `eval/run_benchmark.py`, `eval/judge.py`

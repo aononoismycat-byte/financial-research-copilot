@@ -46,6 +46,15 @@ class Settings(BaseSettings):
     embedding_api_key: str | None = None
     embedding_base_url: str | None = None
 
+    # ---- Stage-2 Cross-Encoder Reranker -----------------------------------
+    # none:      disabled (Stage-1 Hybrid BM25 + Dense RRF only)
+    # fastembed: local ONNX cross-encoder (~150 MB downloaded once; no API key)
+    reranker_provider: Literal["none", "fastembed"] = "none"
+    reranker_model: str = "jinaai/jina-reranker-v1-turbo-en"
+    reranker_candidates: int = 24  # Stage-1 RRF candidate pool passed to cross-encoder
+    # Rank-fusion weight for Stage-2 cross-encoder vs Stage-1 RRF (0.4 = balanced fusion, 1.0 = pure CE)
+    reranker_fusion_weight: float = Field(default=0.4, ge=0.0, le=1.0)
+
     # ---- LLM ----------------------------------------------------------------
     # openai:     any OpenAI-compatible Chat Completions API with tool calling
     #             (OpenAI, DeepSeek, Gemini OpenAI-compat endpoint, Ollama, vLLM ...)
