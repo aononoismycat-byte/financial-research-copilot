@@ -30,7 +30,7 @@ _SAFE_NAME_RE = re.compile(r"[^A-Za-z0-9._ \-()]+")
 
 
 def sanitize_filename(name: str) -> str:
-    name = Path(name or "document.pdf").name  # strip any path components
+    name = re.split(r"[/\\]", name or "document.pdf")[-1]  # strip POSIX and Windows path components
     name = _SAFE_NAME_RE.sub("_", name).strip(" .") or "document.pdf"
     return name[:150]
 
