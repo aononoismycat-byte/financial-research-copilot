@@ -8,11 +8,14 @@ import {
   RotateCcw,
   ScanSearch,
   Sparkles,
+  Zap,
 } from 'lucide-react'
 import { NODE_LABELS } from '../lib/format'
 import type { TraceEvent } from '../types'
 
 const ICONS: Record<string, typeof Brain> = {
+  route_query: Zap,
+  fast_plan: ListChecks,
   analyze_question: Brain,
   plan_research: ListChecks,
   retrieve_evidence: FileSearch,

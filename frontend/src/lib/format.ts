@@ -10,6 +10,8 @@ export function formatBytes(n: number): string {
 }
 
 export const NODE_LABELS: Record<string, string> = {
+  route_query: 'Adaptive router',
+  fast_plan: 'Fast deterministic plan',
   analyze_question: 'Analyze question',
   plan_research: 'Research planning',
   retrieve_evidence: 'Evidence retrieval',

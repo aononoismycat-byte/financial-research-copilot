@@ -1,6 +1,6 @@
 ﻿"""LangGraph Financial Research Agent.
 
-Graph (conditional edges marked with ?):
+Default 7-node graph (``agent_adaptive_routing=False``; conditional edges marked with ?):
 
     START -> analyze_question -> plan_research -> retrieve_evidence
     retrieve_evidence ?-> calculate        (question needs a calculation)
@@ -12,10 +12,26 @@ Graph (conditional edges marked with ?):
                    ?-> final_answer        (nothing new to search)
     final_answer -> END
 
+Adaptive 9-node graph (``agent_adaptive_routing=True``):
+
+    START -> route_query
+    route_query ?-> fast_plan              (clean single-doc lookup / calc / qualitative)
+                ?-> analyze_question       (multi-doc, comparison, future year, quarter, unknown entity)
+    fast_plan -> retrieve_evidence
+    analyze_question -> plan_research -> retrieve_evidence
+    retrieve_evidence ?-> calculate        (question needs a calculation)
+                      ?-> final_answer     (fast path + Fast Gate passed)
+                      ?-> reflect          (deep path, qualitative, or Fast Gate failed -> escalate)
+    calculate ?-> final_answer             (fast path + all calcs grounded & no temporal gaps)
+              ?-> reflect                  (ungrounded/failed calc or deep path -> escalate & retry)
+    reflect ?-> final_answer | refine_queries
+    refine_queries ?-> retrieve_evidence | final_answer
+    final_answer -> END
+
 The loop / reflection pattern is adapted from
 google-gemini/gemini-fullstack-langgraph-quickstart (Apache-2.0); the
-financial nodes, calculator tool-calling, grounding checks and document
-retrieval are original to this project.
+financial nodes, adaptive routing, calculator tool-calling, grounding checks
+and document retrieval are original to this project.
 """
 
 from __future__ import annotations
@@ -75,11 +91,25 @@ class ResearchAgent:
         g.add_node("refine_queries", self.refine_queries)
         g.add_node("final_answer", self.final_answer)
 
-        g.add_edge(START, "analyze_question")
-        g.add_edge("analyze_question", "plan_research")
-        g.add_edge("plan_research", "retrieve_evidence")
-        g.add_conditional_edges("retrieve_evidence", self.route_after_retrieval, ["calculate", "reflect"])
-        g.add_edge("calculate", "reflect")
+        if self.settings.agent_adaptive_routing:
+            g.add_node("route_query", self.route_query)
+            g.add_node("fast_plan", self.fast_plan)
+            g.add_edge(START, "route_query")
+            g.add_conditional_edges("route_query", self.route_after_triage, ["fast_plan", "analyze_question"])
+            g.add_edge("fast_plan", "retrieve_evidence")
+            g.add_edge("analyze_question", "plan_research")
+            g.add_edge("plan_research", "retrieve_evidence")
+            g.add_conditional_edges(
+                "retrieve_evidence", self.route_after_retrieval, ["calculate", "final_answer", "reflect"]
+            )
+            g.add_conditional_edges("calculate", self.route_after_calculate, ["final_answer", "reflect"])
+        else:
+            g.add_edge(START, "analyze_question")
+            g.add_edge("analyze_question", "plan_research")
+            g.add_edge("plan_research", "retrieve_evidence")
+            g.add_conditional_edges("retrieve_evidence", self.route_after_retrieval, ["calculate", "reflect"])
+            g.add_edge("calculate", "reflect")
+
         g.add_conditional_edges("reflect", self.route_after_reflection, ["refine_queries", "final_answer"])
         g.add_conditional_edges("refine_queries", self.route_after_refine, ["retrieve_evidence", "final_answer"])
         g.add_edge("final_answer", END)
@@ -113,6 +143,74 @@ class ResearchAgent:
                 break
             chosen.setdefault(e.id, e)
         return [e for e in evidence if e.id in chosen]
+
+    # ------------------------------------------------------------------ Adaptive routing nodes
+    def route_query(self, state: ResearchState) -> dict:
+        mode, reason, analysis = heuristics.classify_route(state["question"], state.get("documents", []))
+        detail = f"route={mode} ({reason}); intent={analysis.intent}; calc={analysis.calculation_type}"
+        return {
+            "route_mode": mode,
+            "route_reason": reason,
+            "escalated": False,
+            "analysis": analysis,
+            "trace": _ev(
+                "route_query",
+                f"Routed to {mode} path",
+                detail,
+                route_mode=mode,
+                route_reason=reason,
+                analysis=analysis.model_dump(),
+            ),
+        }
+
+    def route_after_triage(self, state: ResearchState) -> Literal["fast_plan", "analyze_question"]:
+        return "fast_plan" if state.get("route_mode") == "fast" else "analyze_question"
+
+    def fast_plan(self, state: ResearchState) -> dict:
+        question, docs = state["question"], state.get("documents", [])
+        analysis: QuestionAnalysis = state.get("analysis") or heuristics.heuristic_analysis(question, docs)
+        tasks = heuristics.heuristic_plan(question, analysis, docs, MAX_PLAN_TASKS)
+        clean: list[SearchTask] = []
+        seen: set[str] = set()
+        for t in tasks:
+            q = (t.query or "").strip()[:300]
+            if not q or q.lower() in seen:
+                continue
+            seen.add(q.lower())
+            clean.append(SearchTask(query=q, rationale=t.rationale))
+        if not clean:
+            clean = [SearchTask(query=question, rationale="original question")]
+        detail = " | ".join(t.query for t in clean)
+        return {
+            "analysis": analysis,
+            "plan": clean,
+            "pending_tasks": clean,
+            "retrieval_round": 0,
+            "retry_count": 0,
+            "llm_calls": 0,
+            "trace": _ev(
+                "fast_plan",
+                f"Fast plan: {len(clean)} deterministic search task(s)",
+                detail,
+                tasks=[t.model_dump() for t in clean],
+            ),
+        }
+
+    def _fast_gate_passes(self, state: ResearchState) -> bool:
+        """Deterministic safety gate for bypassing reflection on single-doc factual lookups."""
+        analysis: QuestionAnalysis = state["analysis"]
+        evidence: list[Evidence] = state.get("evidence", [])
+        if not evidence or analysis.intent != "metric_lookup" or not analysis.metrics:
+            return False
+        texts = [e.text for e in evidence]
+        missing_metrics, missing_years = heuristics.coverage(analysis, texts)
+        if missing_years or missing_metrics:
+            return False
+        if heuristics.detect_future_realised_years(state["question"], analysis.years, state.get("documents", [])):
+            return False
+        if heuristics.missing_quarters(state["question"], texts):
+            return False
+        return True
 
     # ------------------------------------------------------------------ Node A
     def analyze_question(self, state: ResearchState) -> dict:
@@ -249,9 +347,45 @@ class ResearchAgent:
                          evidence=[{"id": e.id, "document": e.document_name, "page": e.page} for e in new]),
         }
 
-    def route_after_retrieval(self, state: ResearchState) -> Literal["calculate", "reflect"]:
+    def route_after_retrieval(self, state: ResearchState) -> Literal["calculate", "final_answer", "reflect"]:
         analysis: QuestionAnalysis = state["analysis"]
-        return "calculate" if analysis.needs_calculation else "reflect"
+        if analysis.needs_calculation:
+            return "calculate"
+        if (
+            self.settings.agent_adaptive_routing
+            and state.get("route_mode") == "fast"
+            and not state.get("escalated")
+            and state.get("retrieval_round", 0) == 1
+            and self._fast_gate_passes(state)
+        ):
+            return "final_answer"
+        return "reflect"
+
+    def route_after_calculate(self, state: ResearchState) -> Literal["final_answer", "reflect"]:
+        """Fast-path grounded-calculation gate: skip reflection only if all calcs are grounded and complete."""
+        if not (
+            self.settings.agent_adaptive_routing
+            and state.get("route_mode") == "fast"
+            and not state.get("escalated")
+            and state.get("retrieval_round", 0) == 1
+        ):
+            return "reflect"
+        calcs: list[CalculationResult] = state.get("calculations", [])
+        evidence: list[Evidence] = state.get("evidence", [])
+        analysis: QuestionAnalysis = state["analysis"]
+        has_grounded = any(c.ok and c.grounded for c in calcs)
+        has_rejected = any((not c.ok) or (not c.grounded) for c in calcs)
+        if not has_grounded or has_rejected or not evidence:
+            return "reflect"
+        texts = [e.text for e in evidence]
+        _, missing_years = heuristics.coverage(analysis, texts)
+        if missing_years:
+            return "reflect"
+        if heuristics.detect_future_realised_years(state["question"], analysis.years, state.get("documents", [])):
+            return "reflect"
+        if heuristics.missing_quarters(state["question"], texts):
+            return "reflect"
+        return "final_answer"
 
     # ------------------------------------------------------------------ Node D
     def calculate(self, state: ResearchState) -> dict:
@@ -385,15 +519,32 @@ class ResearchAgent:
             result.follow_up_queries = heuristics.fallback_followups(analysis, issued)
         result.follow_up_queries = result.follow_up_queries[:3]
 
+        escalated = bool(
+            self.settings.agent_adaptive_routing
+            and state.get("route_mode") == "fast"
+            and not state.get("escalated")
+        )
         verdict = "sufficient" if result.is_sufficient else "insufficient"
         detail = verdict + (f" - gap: {result.knowledge_gap}" if result.knowledge_gap else "")
-        return {
+        if escalated:
+            detail += " [escalated from fast path]"
+        out: dict[str, Any] = {
             "reflection": result,
             "llm_calls": calls,
             "warnings": warnings,
-            "trace": _ev("reflect", f"Evidence {verdict}", detail, reflection=result.model_dump(),
-                         hard_gaps=hard_gaps, retry_count=state.get("retry_count", 0)),
+            "trace": _ev(
+                "reflect",
+                f"Evidence {verdict}",
+                detail,
+                reflection=result.model_dump(),
+                hard_gaps=hard_gaps,
+                retry_count=state.get("retry_count", 0),
+                escalated=escalated or bool(state.get("escalated")),
+            ),
         }
+        if escalated:
+            out["escalated"] = True
+        return out
 
     def route_after_reflection(self, state: ResearchState) -> Literal["refine_queries", "final_answer"]:
         reflection: ReflectionResult = state["reflection"]
@@ -461,13 +612,20 @@ class ResearchAgent:
 
             draft = ExtractiveResearchModel().answer(question, analysis, evidence, calcs, reflection)
 
-        final = self._compose(draft, question, evidence, calcs, reflection, warnings, limitations)
+        fast_gate_ok = bool(
+            self.settings.agent_adaptive_routing
+            and state.get("route_mode") == "fast"
+            and not state.get("escalated")
+            and reflection is None
+        )
+        final = self._compose(draft, question, evidence, calcs, reflection, warnings, limitations, fast_gate_ok=fast_gate_ok)
         detail = f"status={final.status}; {len(final.citations)} citation(s)"
         return {"final": final, "llm_calls": calls,
                 "trace": _ev("final_answer", "Composed final answer", detail, status=final.status)}
 
     def _compose(self, draft: DraftAnswer, question: str, evidence: list[Evidence], calcs: list[CalculationResult],
-                 reflection: ReflectionResult | None, warnings: list[str], limitations: list[str]) -> FinalAnswer:
+                 reflection: ReflectionResult | None, warnings: list[str], limitations: list[str],
+                 fast_gate_ok: bool = False) -> FinalAnswer:
         direct, ids1, bad1 = validate_citations(draft.direct_answer.strip(), evidence)
         analysis, ids2, bad2 = validate_citations(draft.analysis.strip(), evidence)
         cited = list(dict.fromkeys(ids1 + ids2))
@@ -478,10 +636,10 @@ class ResearchAgent:
         _, all_ids, _ = validate_citations(all_text, evidence)
 
         status = draft.status
+        verified_sufficient = (reflection is not None and reflection.is_sufficient) or fast_gate_ok
         if (
             status == "insufficient_evidence"
-            and reflection is not None
-            and reflection.is_sufficient
+            and verified_sufficient
             and all_ids
             and direct
             and not heuristics.has_refusal_phrase(direct)

@@ -7,15 +7,18 @@ from pathlib import Path
 from typing import Any
 
 COLORS = {
-    "naive_rag": "#94a3b8",   # slate-400
-    "rag_tools": "#3b82f6",   # blue-500
-    "full_agent": "#10b981",  # emerald-500
+    "naive_rag": "#94a3b8",       # slate-400
+    "rag_tools": "#3b82f6",       # blue-500
+    "full_agent": "#10b981",      # emerald-500
+    "adaptive_agent": "#8b5cf6",  # violet-500
 }
 LABELS = {
     "naive_rag": "A: Naive RAG",
     "rag_tools": "B: RAG + Tools",
     "full_agent": "C: Full LangGraph Agent",
+    "adaptive_agent": "D: Adaptive Agent",
 }
+SYSTEM_ORDER = ("naive_rag", "rag_tools", "full_agent", "adaptive_agent")
 
 
 def _grouped_bar_svg(
@@ -31,7 +34,7 @@ def _grouped_bar_svg(
     pad_l, pad_r, pad_t, pad_b = 64, 24, 94, 72
     chart_w = width - pad_l - pad_r
     chart_h = height - pad_t - pad_b
-    sys_keys = [k for k in ("naive_rag", "rag_tools", "full_agent") if k in series]
+    sys_keys = [k for k in SYSTEM_ORDER if k in series]
     n_groups = max(len(groups), 1)
     n_series = max(len(sys_keys), 1)
     group_w = chart_w / n_groups
@@ -51,7 +54,7 @@ def _grouped_bar_svg(
     for k in sys_keys:
         parts.append(f'<rect x="{lx}" y="55" width="11" height="11" rx="2" fill="{COLORS[k]}"/>')
         parts.append(f'<text x="{lx + 16}" y="64" font-size="11" fill="#334155">{escape(LABELS[k])}</text>')
-        lx += 165
+        lx += max(135, int(len(LABELS[k]) * 6.5) + 38)
 
     # Y gridlines
     ticks = 5
@@ -75,8 +78,9 @@ def _grouped_bar_svg(
             by = pad_t + chart_h - bh
             parts.append(f'<rect x="{bx:.1f}" y="{by:.1f}" width="{bar_w:.1f}" height="{bh:.1f}" rx="3" fill="{COLORS[k]}"/>')
             val_txt = f"{v:.0f}{y_suffix}" if y_suffix == "%" else f"{v:.1f}"
+            val_font = "9" if n_series >= 4 else "10"
             parts.append(
-                f'<text x="{bx + bar_w / 2:.1f}" y="{by - 5:.1f}" font-size="10" font-weight="600" '
+                f'<text x="{bx + bar_w / 2:.1f}" y="{by - 5:.1f}" font-size="{val_font}" font-weight="600" '
                 f'fill="#1e293b" text-anchor="middle">{val_txt}</text>'
             )
         # X label (split on \n for two-line wrap)
@@ -95,7 +99,8 @@ def generate_charts(summary: dict[str, Any], charts_dir: Path, run_label: str) -
     """Write SVG comparison charts from an aggregated summary dictionary."""
     charts_dir.mkdir(parents=True, exist_ok=True)
     systems = summary["systems"]
-    sys_keys = [k for k in ("naive_rag", "rag_tools", "full_agent") if k in systems]
+    sys_keys = [k for k in SYSTEM_ORDER if k in systems]
+    versus_tag = " vs ".join(LABELS[k].split(":")[0] for k in sys_keys) if sys_keys else "A vs B vs C"
     written: list[Path] = []
 
     # 1) Category-level rule-based correctness
@@ -116,7 +121,7 @@ def generate_charts(summary: dict[str, Any], charts_dir: Path, run_label: str) -
         p1 = charts_dir / "category_correctness.svg"
         p1.write_text(
             _grouped_bar_svg(
-                "Rule-Based Answer Correctness by Category (A vs B vs C)",
+                f"Rule-Based Answer Correctness by Category ({versus_tag})",
                 run_label,
                 [lbl for _, lbl in present_cats],
                 series,
@@ -151,7 +156,7 @@ def generate_charts(summary: dict[str, Any], charts_dir: Path, run_label: str) -
     p2 = charts_dir / "exact_quality_metrics.svg"
     p2.write_text(
         _grouped_bar_svg(
-            "Exact Quality, Grounding & Safety Metrics (A vs B vs C)",
+            f"Exact Quality, Grounding & Safety Metrics ({versus_tag})",
             run_label + " · Lower is better for Unsupported Num Claims",
             exact_groups,
             series_q,
@@ -180,7 +185,7 @@ def generate_charts(summary: dict[str, Any], charts_dir: Path, run_label: str) -
     p3 = charts_dir / "latency_and_calls.svg"
     p3.write_text(
         _grouped_bar_svg(
-            "Latency Distribution & Model Call Overhead (A vs B vs C)",
+            f"Latency Distribution & Model Call Overhead ({versus_tag})",
             run_label + " · Seconds (latency) and count (LLM calls)",
             lat_groups,
             series_p,

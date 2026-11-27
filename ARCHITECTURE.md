@@ -54,7 +54,7 @@ Single process, single SQLite file, no external services required (an LLM endpoi
 | `app/tools/financial.py` | Deterministic `yoy_growth`, `percent_change`, `ratio`; unit parsing; numeric & currency grounding helpers. |
 | `app/tools/consistency.py` | Cross-checks computed % changes against percentage changes printed next to the cited figure in the passage (catches mismatched table columns). |
 | `app/tools/calculator_tools.py` | Tool schemas exposed to the LLM + validated dispatch. |
-| `app/agent/*` | LangGraph state, nodes, routing, prompts, model back-ends (with token accounting & `json_schema` fallback), citation post-processing, and internal A/B/C evaluation wrappers (`baselines.py`). |
+| `app/agent/*` | LangGraph state, nodes, adaptive routing, prompts, model back-ends (with token accounting & `json_schema` fallback), citation post-processing, and internal A/B/C/D evaluation wrappers (`baselines.py`). |
 | `app/api/*` | REST + SSE endpoints and API schemas. |
 
 ## 3. LangGraph workflow
@@ -79,13 +79,43 @@ All arrows leaving `retrieve_evidence`, `reflect` and `refine_queries` are real 
 not by a Python `while`. `tests/test_agent_graph.py::test_graph_structure_has_conditional_edges`
 asserts this on the compiled graph.
 
+### Optional Adaptive Routing Mode (`AGENT_ADAPTIVE_ROUTING=true`)
+
+When enabled (default `false` for backward compatibility, evaluated as System **D: `adaptive_agent`**),
+`ResearchAgent._build()` compiles a 9-node StateGraph adding zero-LLM triage (`route_query`),
+deterministic planning (`fast_plan`), and **Fast Gate** conditional edges after retrieval and
+calculation:
+
+```mermaid
+stateDiagram-v2
+  [*] --> route_query: Zero-LLM triage (heuristics.classify_route)
+  route_query --> fast_plan: single-doc clean query
+  route_query --> analyze_question: multi-doc / comparison / unmatched company / future year / quarter
+  fast_plan --> retrieve_evidence: deterministic queries (0 LLM calls)
+  analyze_question --> plan_research
+  plan_research --> retrieve_evidence
+  retrieve_evidence --> calculate: needs_calculation
+  retrieve_evidence --> final_answer: fast path + Fast Gate passed (1 LLM call)
+  retrieve_evidence --> reflect: deep path / qualitative / Fast Gate failed (escalate)
+  calculate --> final_answer: fast path + all calcs grounded & complete (2 LLM calls)
+  calculate --> reflect: ungrounded/failed calc or deep path (escalate & retry)
+  reflect --> final_answer: sufficient OR retry_count >= 2
+  reflect --> refine_queries: insufficient AND retries left
+  refine_queries --> retrieve_evidence
+  refine_queries --> final_answer
+  final_answer --> [*]
+```
+
+* **Fast Gate safety invariant:** Fast-path retrieval skips `reflect` only when `intent == "metric_lookup"`, `analysis.metrics` is non-empty, all requested metrics and years appear in retrieved passages, and no future realised year or missing quarter exists. Fast-path calculation skips `reflect` only when at least one calculation is `ok and grounded`, zero calculations are rejected/ungrounded, and all temporal checks pass. Any failure sets `escalated=True` in `reflect` and engages the full self-correcting retry loop.
+
 ### State (`app/agent/state.py`)
 
 | Field | Reducer | Written by |
 |---|---|---|
 | `question`, `document_ids`, `documents` | overwrite | input |
-| `analysis: QuestionAnalysis` | overwrite | A |
-| `plan`, `pending_tasks: list[SearchTask]` | overwrite | B, F |
+| `route_mode`, `route_reason`, `escalated` | overwrite | `route_query`, `reflect` (adaptive mode) |
+| `analysis: QuestionAnalysis` | overwrite | `route_query` / A |
+| `plan`, `pending_tasks: list[SearchTask]` | overwrite | `fast_plan`, B, F |
 | `evidence: list[Evidence]` | **merge, de-dupe by chunk id** | C |
 | `queries_issued: list[str]` | append | C |
 | `retrieval_round`, `retry_count` | overwrite | C, F |
@@ -99,6 +129,8 @@ asserts this on the compiled graph.
 
 | Node | LLM? | What it does | Deterministic safeguards |
 |---|---|---|---|
+| **R `route_query`** *(adaptive)* | no | zero-LLM triage (`fast` vs `deep`) | Multi-doc comparisons, unmatched company mentions, future realised years, and quarter asks always route to `deep`. |
+| **FP `fast_plan`** *(adaptive)* | no | builds deterministic search tasks (`heuristic_plan`) | Dedupes queries, caps to `MAX_PLAN_TASKS`, costs 0 LLM calls. |
 | **A `analyze_question`** | structured output `QuestionAnalysis` | intent, companies, years, metrics, calculation type | Years literally in the question are merged in; YoY with one year ⇒ adds prior year; rule-based fallback on LLM failure. |
 | **B `plan_research`** | structured output `ResearchPlan` | 1–5 keyword queries, optionally scoped to a document | Dedupes, validates document ids, **adds one scoped task per document for comparisons**. |
 | **C `retrieve_evidence`** | no | runs every pending query through the hybrid retriever | Evidence capped (`MAX_EVIDENCE_ITEMS`), stable `E#` ids, de-duplication across rounds. |
@@ -177,6 +209,7 @@ percentage-point deltas for ratio metrics.
 | fastembed (ONNX) | sentence-transformers / API embeddings | No PyTorch, no key, ~130 MB model, runs on CPU. |
 | One OpenAI-compatible client | Provider-specific SDKs | Covers OpenAI, Gemini (OpenAI endpoint), DeepSeek, Ollama, vLLM with one code path. |
 | Explicit `calculate` node with tool calling | Free-form ReAct agent | Bounded, auditable, cheaper; the graph decides *when* to calculate, the model only chooses *what*. |
+| Zero-LLM triage + deterministic Fast Gate (`AGENT_ADAPTIVE_ROUTING`) | LLM router call or fixed 7-node pipeline | Saves 38–39% LLM calls & 42% cloud p50 latency on single-doc queries while never risking silent fast-path failures (ungrounded calcs or missing years auto-escalate to `reflect` & retries). |
 | Extractive no-LLM mode | Refuse to run without a key | The whole pipeline (upload → retrieval → routing → citations) is demonstrable without credentials; it is clearly labelled and never invents numbers. |
 | Table-row heuristic | Camelot / `find_tables()` | `find_tables()` costs seconds per page on 370-page reports; the heuristic is O(lines) and fixed the main failure (label/value separation). Complex multi-header tables remain a limitation. |
 | Windows `msvcp140.dll` preload | Pinning old onnxruntime | Anaconda ships an old C++ runtime that crashes recent onnxruntime; preloading the system DLL (guarded by `sys.platform == "win32"`, plus a subprocess probe) keeps current versions working on Windows while remaining a zero-cost no-op in Linux containers. |

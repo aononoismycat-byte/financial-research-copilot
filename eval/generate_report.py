@@ -18,7 +18,7 @@ REPO = Path(__file__).resolve().parents[1]
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
-from eval.baselines.systems import ALL_SYSTEMS, SYSTEM_LABELS  # noqa: E402
+from eval.baselines.systems import ALL_EVAL_SYSTEMS, SYSTEM_LABELS  # noqa: E402
 from eval.metrics import aggregate_system, paired_comparison, score_record  # noqa: E402
 from eval.plot_results import generate_charts  # noqa: E402
 
@@ -57,16 +57,21 @@ def build_report(
     raw_rows = [json.loads(line) for line in results_jsonl.read_text(encoding="utf-8").splitlines() if line.strip()]
     manifest = json.loads(manifest_path.read_text(encoding="utf-8")) if (manifest_path and manifest_path.exists()) else {}
 
-    scored_by_sys: dict[str, list[dict[str, Any]]] = {s: [] for s in ALL_SYSTEMS}
+    scored_by_sys: dict[str, list[dict[str, Any]]] = {s: [] for s in ALL_EVAL_SYSTEMS}
     raw_by_sys_qid: dict[tuple[str, str], dict[str, Any]] = {}
+    routing_breakdown: dict[str, dict[str, int]] = {}
     for rec in raw_rows:
         item = ds.get(rec["question_id"])
         if not item:
             continue
         scored_by_sys.setdefault(rec["system"], []).append(score_record(item, rec))
         raw_by_sys_qid[(rec["system"], rec["question_id"])] = rec
+        rm = rec.get("route_mode")
+        if rm:
+            bucket = routing_breakdown.setdefault(rec["system"], {})
+            bucket[rm] = bucket.get(rm, 0) + 1
 
-    active_systems = [s for s in ALL_SYSTEMS if scored_by_sys.get(s)]
+    active_systems = [s for s in ALL_EVAL_SYSTEMS if scored_by_sys.get(s)]
     agg = {s: aggregate_system(scored_by_sys[s], price_in, price_out) for s in active_systems}
 
     pairs: dict[str, Any] = {}
@@ -77,6 +82,12 @@ def build_report(
         pairs["C_vs_B_rule_correct"] = paired_comparison(scored_by_sys["rag_tools"], scored_by_sys["full_agent"], "rule_correct")
     if "naive_rag" in active_systems and "full_agent" in active_systems:
         pairs["C_vs_A_rule_correct"] = paired_comparison(scored_by_sys["naive_rag"], scored_by_sys["full_agent"], "rule_correct")
+    if "full_agent" in active_systems and "adaptive_agent" in active_systems:
+        pairs["D_vs_C_rule_correct"] = paired_comparison(scored_by_sys["full_agent"], scored_by_sys["adaptive_agent"], "rule_correct")
+    if "rag_tools" in active_systems and "adaptive_agent" in active_systems:
+        pairs["D_vs_B_rule_correct"] = paired_comparison(scored_by_sys["rag_tools"], scored_by_sys["adaptive_agent"], "rule_correct")
+    if "naive_rag" in active_systems and "adaptive_agent" in active_systems:
+        pairs["D_vs_A_rule_correct"] = paired_comparison(scored_by_sys["naive_rag"], scored_by_sys["adaptive_agent"], "rule_correct")
 
     # Optional LLM judge summary (strictly kept separate)
     judge_summary: dict[str, Any] | None = None
@@ -101,6 +112,7 @@ def build_report(
         "results_file": str(results_jsonl.name),
         "systems": agg,
         "paired_comparisons": pairs,
+        "routing_breakdown": routing_breakdown or None,
         "llm_judge": judge_summary,
     }
 
@@ -115,8 +127,9 @@ def build_report(
     chart_paths = generate_charts(summary, out_dir / "charts", run_label)
 
     # Build Markdown report
+    title_systems = " vs ".join(SYSTEM_LABELS[s].replace(": ", " (") + ")" for s in active_systems) if active_systems else "A (Naive RAG) vs B (RAG + Tools) vs C (Full LangGraph Agent)"
     lines = [
-        "# Benchmark Evaluation Report — A (Naive RAG) vs B (RAG + Tools) vs C (Full LangGraph Agent)",
+        f"# Benchmark Evaluation Report — {title_systems}",
         "",
         f"> **Run type:** `{run_type}`  ",
         f"> **Model:** `{model_str}` (provider `{manifest.get('llm_provider', '?')}`, temperature `{manifest.get('llm_temperature', 0)}`, reasoning_effort `{manifest.get('llm_reasoning_effort')}`)  ",
@@ -158,8 +171,17 @@ def build_report(
         row("System", "Tokens per Question (mean / total)", lambda a: f"{a['performance_metrics']['total_tokens_mean']:.0f} / {a['performance_metrics']['total_tokens_total']:,}" if a["performance_metrics"]["total_tokens_total"] is not None else "Not reported"),
         row("System", "Estimated API Cost (USD)", lambda a: f"${a['performance_metrics']['estimated_cost_usd']:.4f}" if a["performance_metrics"]["estimated_cost_usd"] is not None else "$0.00 (local / unpriced)"),
         row("System", "Error / Timeout Rate", lambda a: f"{_fmt_pct(a['performance_metrics']['error_rate'])} / {_fmt_pct(a['performance_metrics']['timeout_rate'])}"),
-        "",
     ]
+    if routing_breakdown:
+        def _fmt_route(s_id: str) -> str:
+            rb = routing_breakdown.get(s_id)
+            if not rb:
+                return "—"
+            order = ("fast", "fast_escalated", "deep")
+            parts = [f"{k}={rb[k]}" for k in order if k in rb] + [f"{k}={v}" for k, v in sorted(rb.items()) if k not in order]
+            return ", ".join(parts)
+        lines.append("| System | Adaptive Route Distribution | " + " | ".join(_fmt_route(s) for s in active_systems) + " |")
+    lines.append("")
 
     # Category breakdown table
     lines += [
@@ -185,7 +207,7 @@ def build_report(
         lines += [
             "## 3. Paired Question-Level Comparisons (Uncertainty-Aware)",
             "",
-            "| Comparison | Common N | Upgraded (Only B/C Pass) | Regressed (Only Baseline Pass) | Both Pass | Both Fail |",
+            "| Comparison | Common N | Upgraded (Only Variant Pass) | Regressed (Only Baseline Pass) | Both Pass | Both Fail |",
             "|---|---|---|---|---|---|",
         ]
         for name, pc in pairs.items():
@@ -235,32 +257,41 @@ def build_report(
     lines.append("")
     sec += 1
 
-    # Notable per-question divergence examples (where C differs from A or B, or failures)
+    # Notable per-question divergence examples (where C/D differs from A or B, or failures)
     lines += [f"## {sec}. Representative Case-Level Differences & Failures", ""]
     shown = 0
     if "naive_rag" in active_systems and "full_agent" in active_systems:
-        sa_map = {r["question_id"]: r for r in scored_by_sys["naive_rag"]}
-        sb_map = {r["question_id"]: r for r in scored_by_sys.get("rag_tools", [])}
-        sc_map = {r["question_id"]: r for r in scored_by_sys["full_agent"]}
+        sys_maps = {s: {r["question_id"]: r for r in scored_by_sys.get(s, [])} for s in active_systems}
+        sa_map = sys_maps["naive_rag"]
+        sb_map = sys_maps.get("rag_tools", {})
+        sc_map = sys_maps["full_agent"]
+        sd_map = sys_maps.get("adaptive_agent", {})
         for qid in sorted(sc_map):
-            ra, rb, rc = sa_map.get(qid), sb_map.get(qid), sc_map[qid]
+            ra, rb, rc, rd = sa_map.get(qid), sb_map.get(qid), sc_map[qid], sd_map.get(qid)
             if not ra:
                 continue
-            interesting = (ra["rule_correct"] != rc["rule_correct"]) or (rb and rb["rule_correct"] != rc["rule_correct"]) or (not rc["rule_correct"])
-            if interesting and shown < 10:
+            interesting = (
+                (ra["rule_correct"] != rc["rule_correct"])
+                or (rb and rb["rule_correct"] != rc["rule_correct"])
+                or (rd and rd["rule_correct"] != rc["rule_correct"])
+                or (not rc["rule_correct"])
+                or (rd and not rd["rule_correct"])
+            )
+            if interesting and shown < 12:
                 item = ds[qid]
                 lines.append(f"### `{qid}` ({item['category']}, {item['difficulty']})")
                 lines.append(f"**Question:** {item['question']}  ")
                 lines.append(f"**Reference:** {item['reference_answer']}")
                 for s in active_systems:
-                    sc_row = (sa_map if s == "naive_rag" else sb_map if s == "rag_tools" else sc_map).get(qid)
+                    sc_row = sys_maps[s].get(qid)
                     raw = raw_by_sys_qid.get((s, qid), {})
                     direct = ((raw.get("answer") or {}).get("direct_answer") or "").replace("\n", " ")[:220]
                     tags = ", ".join(sc_row["error_tags"]) if sc_row and sc_row["error_tags"] else "none"
+                    rm_str = f" · route=`{raw['route_mode']}`" if raw.get("route_mode") else ""
                     lines.append(
                         f"- **{SYSTEM_LABELS[s]}**: rule_ok=`{sc_row['rule_correct'] if sc_row else '?'}` · "
                         f"rounds={raw.get('retrieval_rounds')} · calls={raw.get('llm_calls')} · "
-                        f"{raw.get('total_latency_s', 0):.1f}s · tags=`{tags}` — _{direct}_"
+                        f"{raw.get('total_latency_s', 0):.1f}s{rm_str} · tags=`{tags}` — _{direct}_"
                     )
                 lines.append("")
                 shown += 1
@@ -273,7 +304,7 @@ def build_report(
         f"## {sec}. Experimental Controls & Limitations",
         "",
         "- **Controlled variables:** Identical frozen SQLite corpus & chunks (`1200/200`), identical `fastembed:BAAI/bge-small-en-v1.5` + FTS5 hybrid retriever, identical `retrieval_top_k=6`, identical LLM (`temperature=0`), sequential execution with no concurrent indexing, and explicit model warm-up prior to timing.",
-        "- **Shared post-processing:** `validate_citations`, `build_citations`, and `unverified_numbers` warning generation are shared across A, B, and C so citation formatting and unsupported-number telemetry are measured on identical footing. Note that `unverified_numbers` flags literal formula constants such as `100` (from `* 100` in percentage explanations) when `100` does not appear verbatim in the cited passage.",
+        "- **Shared post-processing:** `validate_citations`, `build_citations`, and `unverified_numbers` warning generation are shared across all evaluated systems so citation formatting and unsupported-number telemetry are measured on identical footing. Note that `unverified_numbers` flags literal formula constants such as `100` (from `* 100` in percentage explanations) when `100` does not appear verbatim in the cited passage.",
         f"- **Sample size & uncertainty:** 95% Wilson confidence intervals are reported above; small per-category sample sizes ({cat_span} items per category in this run) mean modest percentage differences should not be over-interpreted as universal statistical proof.",
         f"- **Model evaluated in this run:** `{model_str}` (`provider={manifest.get('llm_provider', '?')}`, `temperature={manifest.get('llm_temperature', 0)}`); cross-model trade-offs between local quantized 8B (`qwen3-8b-8k`) and cloud API (`deepseek-v4.1-flash`) are summarized in `eval/reports/LOCAL_VS_CLOUD_COMPARISON.md`.",
     ]

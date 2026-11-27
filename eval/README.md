@@ -1,16 +1,17 @@
 # Evaluation & RAG Baseline Benchmark (`eval/`)
 
-Reproducible benchmark comparing three system configurations on identical real public annual reports (HSBC 2025 & Standard Chartered FY2025):
+Reproducible benchmark comparing four system configurations on identical real public annual reports (HSBC 2025 & Standard Chartered FY2025):
 
 | ID | Configuration | Workflow | What It Isolates |
 |---|---|---|---|
 | **A** | `naive_rag` | Query → Single Hybrid Retrieval → Single LLM Answer → Citation Formatting | Baseline single-shot RAG (no planning, no calculation tools, no reflection, no retries) |
 | **B** | `rag_tools` | Query → Single Hybrid Retrieval → Financial Calculation / Verification → Final Answer | Value of deterministic Python calculation tools + 3-layer grounding (`value`, `currency`, `consistency.py`) without multi-step orchestration |
 | **C** | `full_agent` | 7-node LangGraph StateGraph (Analyze → Plan → Retrieve → Calc → Reflect → Conditional Retry ≤2 → Final Answer) | Additional value of multi-step planning, per-document comparison scoping, deterministic reflection, and conditional retry |
+| **D** | `adaptive_agent` | 9-node Adaptive LangGraph StateGraph (Zero-LLM Triage → Fast Plan / Deep Plan → Retrieve → Calc → Fast Gate → Conditional Escalation & Retry ≤2 → Final Answer) | FinOps / latency optimization via Fast-Path short-circuiting while preserving deterministic grounding and escalation safety |
 
 ## Controlled Variables & Shared Components
 
-All three configurations share:
+All four configurations share:
 - Frozen SQLite corpus (`backend/data/copilot.sqlite3`), PyMuPDF extraction (`join_table_rows()`), and page-anchored chunking (`1200 / 200` with table header carry).
 - Identical `HybridRetriever` (SQLite FTS5 BM25 + `fastembed:BAAI/bge-small-en-v1.5` cosine, RRF `k=60`), `retrieval_top_k=6`, and per-question document filters.
 - Identical LLM provider/model (`temperature=0`, same timeout & `reasoning_effort`).
@@ -55,9 +56,9 @@ python eval/run_benchmark.py --mode dry-run --split dev --out-prefix dry_run_dev
 python eval/run_benchmark.py --mode live --split dev --out-prefix live_qwen3_dev \
   --resume --generate-report --report-dir eval/reports/dev
 
-# 3. Live LLM run on frozen held-out test split (all 48 questions, or add --limit N for a stratified subset)
+# 3. Live LLM run on frozen held-out test split (pass --systems naive_rag rag_tools full_agent adaptive_agent for 4-way)
 python eval/run_benchmark.py --mode live --split test --out-prefix live_qwen3_test \
-  --resume --generate-report --report-dir eval/reports
+  --systems naive_rag rag_tools full_agent adaptive_agent --resume --generate-report --report-dir eval/reports
 
 # 4. Optional: regenerate metrics, summary.json, SVG charts & BENCHMARK_REPORT.md from saved JSONL (0 LLM calls)
 python eval/generate_report.py \
@@ -81,7 +82,7 @@ python eval/compare_runs.py \
 ## Directory Layout
 
 - `eval/dataset/` — `build_dataset.py`, frozen `financial_qa_v1.jsonl`
-- `eval/baselines/` — `systems.py` (re-exporting A/B/C from `backend/app/agent/baselines.py`)
+- `eval/baselines/` — `systems.py` (re-exporting A/B/C/D from `backend/app/agent/baselines.py`)
 - `eval/results/` — raw per-question JSONL outputs & manifests (`dry_run_*` separated from `live_*`)
-- `eval/reports/` — `BENCHMARK_REPORT.md`, `ANALYSIS.md`, `V1_VS_V2_COMPARISON.md`, `LOCAL_VS_CLOUD_COMPARISON.md`, `summary.json`, `charts/*.svg`, archived `v1/` baseline, and `cloud_deepseek/` cloud API report
+- `eval/reports/` — `BENCHMARK_REPORT.md`, `ANALYSIS.md`, `V1_VS_V2_COMPARISON.md`, `LOCAL_VS_CLOUD_COMPARISON.md`, `summary.json`, `charts/*.svg`, archived `v1/` baseline, `cloud_deepseek/` (3-way), `cloud_deepseek_4way/` (4-way A/B/C/D), and `local_qwen3_4way/` (4-way A/B/C/D)
 - `eval/verify_dataset.py`, `eval/metrics.py`, `eval/plot_results.py`, `eval/generate_report.py`, `eval/compare_runs.py`, `eval/run_benchmark.py`, `eval/judge.py`

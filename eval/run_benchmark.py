@@ -42,7 +42,7 @@ from app.config import Settings  # noqa: E402
 from app.ingestion.pipeline import process_document, register_upload  # noqa: E402
 from app.retrieval.retriever import HybridRetriever  # noqa: E402
 from app.storage.db import Database  # noqa: E402
-from eval.baselines.systems import ALL_SYSTEMS  # noqa: E402
+from eval.baselines.systems import ALL_EVAL_SYSTEMS, ALL_SYSTEMS  # noqa: E402
 from eval.generate_report import build_report  # noqa: E402
 from eval.metrics import score_record  # noqa: E402
 
@@ -128,7 +128,7 @@ def main() -> int:
     ap.add_argument("--split", choices=["dev", "test", "all"], default="test")
     ap.add_argument("--categories", nargs="*", default=None)
     ap.add_argument("--limit", type=int, default=None, help="Optional stratified cap on number of questions.")
-    ap.add_argument("--systems", nargs="+", choices=ALL_SYSTEMS, default=ALL_SYSTEMS)
+    ap.add_argument("--systems", nargs="+", choices=ALL_EVAL_SYSTEMS, default=ALL_SYSTEMS)
     ap.add_argument("--repeats", type=int, default=1, help="Number of repeat passes per question.")
     ap.add_argument("--data-dir", default=str(REPO / "backend" / "data"))
     ap.add_argument("--out-prefix", default=None)
@@ -242,11 +242,12 @@ def main() -> int:
                     fh.write(json.dumps(record, ensure_ascii=False) + "\n")
                     fh.flush()
                     sc = score_record(item, record)
+                    route_str = f" route={res.route_mode}" if res.route_mode else ""
                     print(
-                        f"[{done_runs:03d}/{total_runs:03d}] {sys_id:10s} {item['id']} ({item['category'][:4]}) "
+                        f"[{done_runs:03d}/{total_runs:03d}] {sys_id:14s} {item['id']} ({item['category'][:4]}) "
                         f"rule_ok={str(sc['rule_correct']):5s} cite={str(sc['citation_page_hit']):5s} "
                         f"rounds={res.retrieval_rounds} calls={res.llm_calls} {res.total_latency_s:5.1f}s "
-                        f"tok={res.total_tokens or '-'} tags={sc['error_tags']}",
+                        f"tok={res.total_tokens or '-'}{route_str} tags={sc['error_tags']}",
                         flush=True,
                     )
 

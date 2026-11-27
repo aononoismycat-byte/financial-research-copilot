@@ -9,7 +9,7 @@ Pattern adapted from google-gemini/gemini-fullstack-langgraph-quickstart
 from __future__ import annotations
 
 import operator
-from typing import Annotated, Any, TypedDict
+from typing import Annotated, Any, Literal, TypedDict
 
 from app.agent.schemas import (
     Evidence,
@@ -38,6 +38,11 @@ class ResearchState(TypedDict, total=False):
     question: str
     document_ids: list[str]
     documents: list[dict[str, Any]]  # catalog: id, name, company, fiscal_year
+
+    # ---- Adaptive routing (optional) ----------------------------------------
+    route_mode: Literal["fast", "deep"]
+    route_reason: str
+    escalated: bool
 
     # ---- Node A / B -----------------------------------------------------------
     analysis: QuestionAnalysis

@@ -12,11 +12,11 @@
 ![LangGraph](https://img.shields.io/badge/LangGraph-1.x%20StateGraph-1C3C3C)
 ![React](https://img.shields.io/badge/React-19%20%2B%20TypeScript-61DAFB?logo=react&logoColor=000000)
 ![Docker](https://img.shields.io/badge/Docker-Compose%20%2B%20Nginx-2496ED?logo=docker&logoColor=white)
-![Tests](https://img.shields.io/badge/Automated%20Tests-129%20Passing-2EA44F)
+![Tests](https://img.shields.io/badge/Automated%20Tests-137%20Passing-2EA44F)
 ![CI](https://img.shields.io/badge/CI-GitHub%20Actions-2088FF?logo=githubactions&logoColor=white)
 ![License](https://img.shields.io/badge/License-MIT%20(PyMuPDF%20AGPL--3.0)-yellow)
 
-**An auditable, LangGraph-orchestrated financial document research agent** that turns raw corporate annual reports (PDF) into page-cited analysis, deterministic Python financial calculations, and honest refusals when evidence is missing. Built with **LangGraph · FastAPI · React/TypeScript · SQLite FTS5 + local ONNX embeddings · PyMuPDF**, packaged for private Docker/Nginx deployment with GitHub Actions CI and a reproducible 60-question A/B/C RAG benchmark.
+**An auditable, LangGraph-orchestrated financial document research agent** that turns raw corporate annual reports (PDF) into page-cited analysis, deterministic Python financial calculations, and honest refusals when evidence is missing. Built with **LangGraph · FastAPI · React/TypeScript · SQLite FTS5 + local ONNX embeddings · PyMuPDF**, packaged for private Docker/Nginx deployment with GitHub Actions CI, optional **Adaptive Fast/Deep Routing**, and a reproducible 60-question A/B/C/D RAG benchmark.
 
 ### Key Highlights (Verified Results)
 
@@ -25,8 +25,9 @@
 | **Overall Accuracy vs Naive RAG** | **96.7% (29/30)** rule correctness on 30 frozen held-out test questions vs **70.0% (21/30)** for single-shot Naive RAG (**+26.7 pp**, local `qwen3-8b-8k`, 0 runtime errors) |
 | **Deterministic Calculation & Grounding** | **100.0% (6/6)** calculation numeric & grounded Python tool accuracy vs **33.3% (2/6)** for Naive RAG; **0.0%** unsupported numeric claim warnings |
 | **Eval-Driven Closed Loop (`v1 → v2`)** | 4 general fixes diagnosed from v1 lifted cross-doc comparison **33.3% → 100.0%**, cut false refusals **20.8% → 4.2%**, raised open-ended LLM-Judge pass rate **41.7% → 58.3%**, and cut mean latency **-26%** (`33.9s → 25.1s`) — [Full v1 vs v2 Diff](eval/reports/V1_VS_V2_COMPARISON.md) |
-| **Cloud API & FinOps Verified** | Cross-model benchmark on cloud **`deepseek-v4.1-flash`** (90 live runs, 0 errors): **100%** calculation & **100%** refusal accuracy, **76.0%** citation precision, **4.50/5** open-ended faithfulness, **22% faster** (`19.6s`) at **\$0.0038/query** (\$3.79 / 1k queries) — [Local vs Cloud Report](eval/reports/LOCAL_VS_CLOUD_COMPARISON.md) |
-| **Engineering & Release Readiness** | **129 automated tests** (`123` default backend pytest + `6` Vitest + `2` opt-in live-LLM tests), **60** PDF-verified benchmark questions (`137` verbatim quotes), multi-stage Docker/Nginx Compose, and GitHub Actions CI |
+| **Adaptive Fast/Deep Routing (`D`)** | Zero-LLM query triage + deterministic **Fast Gate** with automatic escalation into reflection/retries (`AGENT_ADAPTIVE_ROUTING=true`): cuts LLM calls **-38.8%** (`139 → 85`) & **-38.2%** (`136 → 84`), cuts cloud median latency **-42.2%** (`18.59s → 10.75s`) & API cost **-24.8%** (`\$3.79 → \$2.85 / 1k q`), holds **100%** cloud refusal / **0%** false refusal / **96.7%** local rule accuracy, and lifts open-ended LLM-Judge pass rate to **66.7%** on **both** Cloud & Local — [Cloud 4-Way](eval/reports/cloud_deepseek_4way/BENCHMARK_REPORT.md) · [Local 4-Way](eval/reports/local_qwen3_4way/BENCHMARK_REPORT.md) |
+| **Cloud API & FinOps Verified** | Cross-model benchmark on cloud **`deepseek-v4.1-flash`** (120 live A/B/C/D runs, 0 errors): **100%** refusal accuracy, **75–76%** citation precision, **4.50/5** open-ended faithfulness at **\$2.85 / 1k queries** (Adaptive `D`) or **\$3.79 / 1k queries** (Full `C`) — [Local vs Cloud Report](eval/reports/LOCAL_VS_CLOUD_COMPARISON.md) |
+| **Engineering & Release Readiness** | **137 automated tests** (`131` default backend pytest + `6` Vitest + `2` opt-in live-LLM tests), **60** PDF-verified benchmark questions (`137` verbatim quotes), multi-stage Docker/Nginx Compose, and GitHub Actions CI |
 
 > **Why I built it this way:** Instead of relying on an unverified chatbot wrapper, probabilistic LLM steps are bounded inside deterministic code guardrails — table-row reconstruction for PDF financial statements, Python-only arithmetic with 3-layer verification (value presence, printed currency, stated-% consistency), non-overridable temporal reflection checks, and a frozen benchmark suite that proves every engineering trade-off with reproducible data.
 
@@ -48,7 +49,7 @@
 
 - **Auditable PDF Ingestion & Table Repair:** Drag-and-drop upload with strict extension/MIME/size/`%PDF-` magic-byte validation and SHA-256 deduplication; PyMuPDF per-page extraction with table-row reconstruction (`Profit before tax | 29,907 | 32,309`) and column-header preservation across chunk splits; clear errors for scanned, encrypted, or corrupt PDFs.
 - **Hybrid Document Retrieval (BM25 + Dense RRF):** SQLite FTS5 lexical search fused with local `fastembed` (`BAAI/bge-small-en-v1.5`, ONNX) cosine similarity via Reciprocal Rank Fusion (`k=60`), with per-document scoping for cross-bank comparisons.
-- **Stateful 7-Node LangGraph Research Agent:** Explicit `analyze → plan → retrieve → (calculate) → reflect → (refine & retry ≤2) → final_answer` workflow using real LangGraph conditional edges, accumulated state reducers, and strict LLM-call/retry budgets.
+- **Stateful LangGraph Research Agent + Optional Adaptive Routing:** Explicit 7-node `analyze → plan → retrieve → (calculate) → reflect → (refine & retry ≤2) → final_answer` workflow by default, plus an opt-in 9-node **Adaptive Routing** mode (`AGENT_ADAPTIVE_ROUTING=true`) that adds zero-LLM query triage (`route_query`), deterministic `fast_plan`, and a **Fast Gate** that short-circuits clean single-doc lookups (1 LLM call) and grounded calculations (2 LLM calls) while automatically escalating any ungrounded calculation or coverage gap into full reflection and retries.
 - **Deterministic Tool Calling + 3-Layer Grounding:** The LLM invokes `yoy_growth`, `percent_change`, or `ratio` schemas; Python executes all arithmetic and validates unit/scale/currency/zero-denominator rules, **numeric presence in cited text**, **printed currency alignment**, and **stated-% narrative consistency** (`app/tools/consistency.py`).
 - **Page-Anchored Citations & Honest Refusals:** Every `[E#]` marker resolves to exact document, page number, verbatim snippet, and `#page=N` PDF link; invalid citations are stripped; empty evidence or deterministic reflection gaps (such as missing target years) cannot be overridden by the LLM.
 - **Live SSE Streaming UI & No-Key Mode:** Streams per-node execution events to a live Agent Trace timeline alongside structured calculation tables and an interactive Sources inspector. Defaults to a zero-credential `extractive` mode for instant offline demos.
@@ -105,6 +106,8 @@ stateDiagram-v2
 ```
 
 All transitions out of `retrieve_evidence`, `reflect`, and `refine_queries` are native LangGraph conditional edges (`add_conditional_edges`) rather than imperative loops, verified by `tests/test_agent_graph.py::test_graph_structure_has_conditional_edges`.
+
+> **Optional Adaptive Routing (`AGENT_ADAPTIVE_ROUTING=true`):** Compiles a 9-node variant adding `route_query → fast_plan` ahead of retrieval plus deterministic **Fast Gate** conditional edges out of `retrieve_evidence` and `calculate`. Clean single-doc factual lookups skip `analyze`/`plan`/`reflect` (1 LLM call), grounded single-doc calculations skip `reflect` (2 LLM calls), while multi-document comparisons, unknown companies, future realised years, quarters, qualitative queries, or any ungrounded calculation automatically enter or escalate into `reflect → refine_queries → retry` (verified live on `FIN-FC-09` where round-1 ungrounded `ratio` auto-escalated and recovered to `50.96%` grounded). See [ARCHITECTURE.md](ARCHITECTURE.md) for the full 9-node diagram.
 
 ---
 
@@ -212,12 +215,12 @@ LLM_REASONING_EFFORT=none
 
 ---
 
-## 9. Testing & Controlled RAG Benchmark (A vs B vs C)
+## 9. Testing & Controlled RAG Benchmark (A vs B vs C vs D)
 
 ### Automated Test Suite
 
 ```bash
-# Backend (123 default tests + Ruff lint; excludes paid/live_llm tests)
+# Backend (131 default tests + Ruff lint; excludes paid/live_llm tests)
 cd backend
 ruff check app tests scripts ../eval
 pytest -q -m "not live_llm"
@@ -236,35 +239,37 @@ python eval/verify_dataset.py
 
 ### Reproducible AI Evaluation (`eval/`)
 
-We evaluated three controlled configurations over the exact same frozen SQLite corpus (`1200/200` chunks), hybrid retriever (`top_k=6`), LLM (`qwen3-8b-8k`, `temperature=0`), calculators, and citation post-processing across a verified 60-question benchmark (`12 dev` / `48 test` across 5 categories; **137 verbatim PDF quotes**, **15 Python-verified formulas**, **10 absence checks**):
+We evaluated four controlled configurations over the exact same frozen SQLite corpus (`1200/200` chunks), hybrid retriever (`top_k=6`), LLM (`temperature=0`), calculators, and citation post-processing across a verified 60-question benchmark (`12 dev` / `48 test` across 5 categories; **137 verbatim PDF quotes**, **15 Python-verified formulas**, **10 absence checks**):
 
 - **A (`naive_rag`)**: Single hybrid retrieval → single LLM synthesis (no planning, tools, reflection, or retries)
 - **B (`rag_tools`)**: Single hybrid retrieval → deterministic Python tools + 3-layer grounding → final answer
 - **C (`full_agent`)**: Full 7-node LangGraph agent (planning, per-document scoping, tools, reflection, bounded retries ≤2)
+- **D (`adaptive_agent`)**: 9-node Adaptive-Routed LangGraph agent (zero-LLM triage + deterministic `fast_plan` + Fast Gate with automatic escalation to `reflect` & bounded retries)
 
-#### Held-Out Live Test Split Results — v2 Post-Fix (`live_qwen3_test30_v2`, n = 30 stratified questions × 3 systems = 90 live LLM runs, 0 errors/timeouts)
+#### Held-Out Live Test Split Results — Local 8B 4-Way (`live_qwen3_4way_test30`, n = 30 stratified questions × 4 systems = 120 live LLM runs, 0 errors/timeouts)
 
-Following v1 error analysis ([eval/reports/v1/BENCHMARK_REPORT.md](eval/reports/v1/BENCHMARK_REPORT.md)), we applied four general domain fixes (tightened comparison calculation gating, deterministic `DraftAnswer.status` consistency, percentage scaling constant `100` exclusion in `unverified_numbers`, and future realised period vs forward guidance detection) and re-ran the exact same 30 frozen `test` questions.
+Following v1 error analysis ([eval/reports/v1/BENCHMARK_REPORT.md](eval/reports/v1/BENCHMARK_REPORT.md)), we applied four general domain fixes (v2) and then added **Adaptive Routing (`D`)** on the exact same 30 frozen `test` questions.
 
-Exact deterministic metrics, rule-based metrics, optional LLM-judge scores, and latency/token costs are kept **strictly separate** (full tables & raw JSONL: [eval/reports/BENCHMARK_REPORT.md](eval/reports/BENCHMARK_REPORT.md), [eval/reports/V1_VS_V2_COMPARISON.md](eval/reports/V1_VS_V2_COMPARISON.md), and [eval/reports/ANALYSIS.md](eval/reports/ANALYSIS.md)):
+Exact deterministic metrics, rule-based metrics, optional LLM-judge scores, and latency/token costs are kept **strictly separate** (full tables & raw JSONL: [Local 4-Way Report](eval/reports/local_qwen3_4way/BENCHMARK_REPORT.md), [Cloud 4-Way Report](eval/reports/cloud_deepseek_4way/BENCHMARK_REPORT.md), [v1 vs v2 Diff](eval/reports/V1_VS_V2_COMPARISON.md), and [ANALYSIS.md](eval/reports/ANALYSIS.md)):
 
-| Metric Group | Metric (`test` stratified n=30 / system) | A: Naive RAG | B: RAG + Tools | C: Full LangGraph Agent |
-|---|---|---:|---:|---:|
-| **Exact** | Calculation Answer Numeric Accuracy | 33.3% (2/6) | 83.3% (5/6) | **100.0% (6/6)** |
-| **Exact** | Grounded Python Tool Calculation Accuracy | 0.0% (0/6) | 66.7% (4/6) | **100.0% (6/6)** |
-| **Exact** | All Numeric Items Accuracy (FE + FC) | 66.7% (8/12) | 91.7% (11/12) | **100.0% (12/12)** |
-| **Exact** | Correct Refusal Rate (`insufficient_evidence`) | 50.0% (3/6) | **83.3% (5/6)** | **83.3% (5/6)** |
-| **Exact** | False Refusal Rate *(lower is better)* | **0.0% (0/24)** | 20.8% (5/24) | 4.2% (1/24) |
-| **Exact** | Citation Page Hit / Precision | 87.5% / 55.6% | **91.7%** / 60.8% | **91.7% / 61.6%** |
-| **Exact** | Dual-Document Comparison Citation Rate | 83.3% (5/6) | 66.7% (4/6) | **100.0% (6/6)** |
-| **Exact** | Unsupported Numeric Claim Rate *(lower is better)* | 25.0% (6/24) | 16.7% (4/24) | **0.0% (0/24)** |
-| **Retrieval** | Evidence Recall@K / Any-Page Hit Rate | 89.6% / 91.7% | 89.6% / 91.7% | **95.8% / 100.0%** |
-| **Rule-based** | Overall Category-Aware Rule Correctness (95% CI) | 70.0% (52–83%) | 83.3% (66–93%) | **96.7% (83–99%)** |
-| **LLM Judge*** | Open-Ended Pass Rate (`CM`+`RQ`, n=12, `qwen3-8b-8k`) | 33.3% (F 3.33) | 41.7% (F 3.33) | **58.3% (F 3.58)** |
-| **System** | Median / Mean / P90 Latency (s) | **10.7 / 11.2 / 14.3** | 10.6 / 11.6 / 16.7 | 23.8 / 25.1 / 30.9 |
-| **System** | Mean LLM Calls / Mean Tokens per Question | **1.00 / 3,105** | 1.20 / 4,002 | 4.53 / 10,178 |
+| Metric Group | Metric (`test` stratified n=30 / system, Local `qwen3-8b-8k`) | A: Naive RAG | B: RAG + Tools | C: Full Agent | D: Adaptive Agent |
+|---|---|---:|---:|---:|---:|
+| **Exact** | Calculation Answer Numeric Accuracy | 33.3% (2/6) | 83.3% (5/6) | **100.0% (6/6)** | **100.0% (6/6)** |
+| **Exact** | Grounded Python Tool Calculation Accuracy | 0.0% (0/6) | 66.7% (4/6) | **100.0% (6/6)** | **100.0% (6/6)** |
+| **Exact** | All Numeric Items Accuracy (FE + FC) | 66.7% (8/12) | 91.7% (11/12) | **100.0% (12/12)** | **100.0% (12/12)** |
+| **Exact** | Correct Refusal Rate (`insufficient_evidence`) | 50.0% (3/6) | **83.3% (5/6)** | **83.3% (5/6)** | **83.3% (5/6)** |
+| **Exact** | False Refusal Rate *(lower is better)* | **0.0% (0/24)** | 20.8% (5/24) | 4.2% (1/24) | 4.2% (1/24) |
+| **Exact** | Citation Page Hit / Precision | 87.5% / 55.6% | 91.7% / 60.8% | 91.7% / 61.6% | **95.8% / 61.9%** |
+| **Exact** | Dual-Document Comparison Citation Rate | 83.3% (5/6) | 66.7% (4/6) | **100.0% (6/6)** | **100.0% (6/6)** |
+| **Exact** | Unsupported Numeric Claim Rate *(lower is better)* | 25.0% (6/24) | 16.7% (4/24) | **0.0% (0/24)** | 4.2% (1/24) |
+| **Retrieval** | Evidence Recall@K / Any-Page Hit Rate | 89.6% / 91.7% | 89.6% / 91.7% | **95.8% / 100.0%** | 93.8% / **100.0%** |
+| **Rule-based** | Overall Category-Aware Rule Correctness (95% CI) | 70.0% (52–83%) | 83.3% (66–93%) | **96.7% (83–99%)** | **96.7% (83–99%)** |
+| **LLM Judge*** | Open-Ended Pass Rate (`CM`+`RQ`, n=12, `qwen3-8b-8k`) | 33.3% (F 3.33) | 41.7% (F 3.33) | 58.3% (F 3.58) | **66.7% (F 3.75)** |
+| **System** | Mean LLM Calls / Total LLM Calls | **1.00 / 30** | 1.20 / 36 | 4.53 / 136 | **2.80 / 84 (-38.2%)** |
+| **System** | Mean Tokens / Total Tokens | **3,105 / 93k** | 4,002 / 120k | 10,178 / 305k | **8,349 / 250k (-18.0%)** |
+| **System** | Adaptive Route Split (`fast / escalated / deep`) | — | — | — | `12 / 9 / 9` |
 
-*\*Local 8B LLM-judge scores are exploratory only (subject to model bias, never treated as ground truth).*
+*\*Local 8B LLM-judge scores are exploratory only (subject to model bias, never treated as ground truth). On the standalone local `D` pass, Q1–Q15 averaged `18.18s` (single-call factual lookups `8.4–11.0s`), while Q16–Q30 experienced laptop GPU thermal throttling (`34.08s` mean, lifting overall local wall-clock mean to `26.13s` despite `-38.2%` fewer LLM calls and `-18.0%` fewer tokens); see the non-throttled Cloud API latency below.*
 
 ##### Evaluation-Driven Iteration: Full LangGraph Agent (`C`) Before (v1) → After (v2)
 
@@ -277,22 +282,26 @@ Exact deterministic metrics, rule-based metrics, optional LLM-judge scores, and 
 | Optional LLM Judge Pass Rate (`CM`+`RQ`) | 41.7% | **58.3%** | **+16.7 pp** |
 | Mean Latency / Tokens per Question | 33.93s / 11,847 | **25.05s / 10,178** | **-8.89s / -14%** |
 
-##### Cross-Model & FinOps Comparison: Local 8B vs Cloud API (`test30`, identical 30 held-out questions)
+##### Cloud API 4-Way & FinOps Comparison: `deepseek-v4.1-flash` vs Local 8B (`test30`, 120 cloud + 120 local live runs, 0 errors)
 
-Full cloud A/B/C tables & charts: [eval/reports/cloud_deepseek/BENCHMARK_REPORT.md](eval/reports/cloud_deepseek/BENCHMARK_REPORT.md) · Side-by-side diff: [eval/reports/LOCAL_VS_CLOUD_COMPARISON.md](eval/reports/LOCAL_VS_CLOUD_COMPARISON.md) *(API cost computed at DeepSeek peak list rates `$0.30/1M in`, `$1.20/1M out`; off-peak is 50% lower)*.
+Full 4-way cloud tables & charts: [eval/reports/cloud_deepseek_4way/BENCHMARK_REPORT.md](eval/reports/cloud_deepseek_4way/BENCHMARK_REPORT.md) · Local vs Cloud 3-way diff: [eval/reports/LOCAL_VS_CLOUD_COMPARISON.md](eval/reports/LOCAL_VS_CLOUD_COMPARISON.md) *(API cost computed at DeepSeek peak list rates `$0.30/1M in`, `$1.20/1M out`; off-peak is 50% lower)*.
 
-| Configuration & Model (n=30, 0 errors) | Rule Correct | Calc Acc | Correct Refusal | Cite Hit / Prec | Faithfulness (Judge 1–5) | Mean Latency | Est. API Cost (30q / 1k q) |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| **A: Naive RAG** (`deepseek-v4.1-flash`) | 70.0% (21/30) | 33.3% (2/6) | 83.3% (5/6) | 91.7% / 70.8% | 4.08 | **4.90s** | \$0.0309 (**\$1.03 / 1k**) |
-| **B: RAG + Tools** (`deepseek-v4.1-flash`) | 86.7% (26/30) | 83.3% (5/6) | 83.3% (5/6) | 91.7% / 70.5% | **4.50** | 5.81s | \$0.0409 (**\$1.36 / 1k**) |
-| **C: Full Agent** (`deepseek-v4.1-flash`) | 93.3% (28/30) | **100.0% (6/6)** | **100.0% (6/6)** | **95.8% / 76.0%** | **4.50** | 19.56s | \$0.1136 (**\$3.79 / 1k**) |
-| **C: Full Agent** (Local `qwen3-8b-8k`, v2) | **96.7% (29/30)** | **100.0% (6/6)** | 83.3% (5/6) | 91.7% / 61.6% | 3.58 | 25.05s | **\$0.00 (local on-prem)** |
+| Configuration & Model (n=30, 0 errors) | Rule Correct | Calc / Refusal | False Refusal | Cite Hit / Prec | Judge Pass (F / G) | Mean / p50 Latency | Calls / Tokens | Est. API Cost (30q / 1k q) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| **A: Naive RAG** (`deepseek-v4.1-flash`) | 70.0% (21/30) | 33.3% / 83.3% | **0.0%** | 91.7% / 70.8% | 58.3% (4.08 / 3.92) | **4.90s / 4.65s** | 30 / 85k | \$0.0309 (**\$1.03 / 1k**) |
+| **B: RAG + Tools** (`deepseek-v4.1-flash`) | 86.7% (26/30) | 83.3% / 83.3% | **0.0%** | 91.7% / 70.5% | **66.7%** (**4.50** / 4.17) | 5.81s / 5.10s | 36 / 113k | \$0.0409 (**\$1.36 / 1k**) |
+| **C: Full Agent** (`deepseek-v4.1-flash`) | 93.3% (28/30) | **100.0% / 100.0%** | 8.3% | **95.8% / 76.0%** | 50.0% (**4.50** / 3.75) | 19.56s / 18.59s | 139 / 319k | \$0.1136 (**\$3.79 / 1k**) |
+| **D: Adaptive Agent** (`deepseek-v4.1-flash`) | 86.7% (26/30) | 83.3% / **100.0%** | **0.0%** | **95.8%** / 75.0% | **66.7%** (**4.50 / 4.25**) | **14.37s / 10.75s** | **85 / 243k** | **\$0.0854 (\$2.85 / 1k)** |
+| **D: Adaptive Agent** (Local `qwen3-8b-8k`) | **96.7% (29/30)** | **100.0%** / 83.3% | 4.2% | **95.8%** / 61.9% | **66.7%** (3.75 / 3.50) | 26.13s* / 25.70s* | **84 / 250k** | **\$0.00 (local on-prem)** |
 
-| Exact Quality, Grounding & Safety (v2) | Latency & LLM Call Overhead (v2) |
+| Cloud 4-Way Exact Quality, Grounding & Safety (A vs B vs C vs D) | Cloud 4-Way Latency & LLM Call Overhead (A vs B vs C vs D) |
 |---|---|
-| ![Exact Quality Metrics](eval/reports/charts/exact_quality_metrics.svg) | ![Latency and Calls](eval/reports/charts/latency_and_calls.svg) |
+| ![Cloud 4-Way Exact Quality Metrics](eval/reports/cloud_deepseek_4way/charts/exact_quality_metrics.svg) | ![Cloud 4-Way Latency and Calls](eval/reports/cloud_deepseek_4way/charts/latency_and_calls.svg) |
 
-**Key Takeaways:** Across **both** local 8B and cloud DeepSeek, single-shot Naive RAG stays stuck at **33.3%** calculation accuracy (`70.0%` rule), proving deterministic Python tools and stateful verification are structural wins rather than small-model artifacts. Cloud `deepseek-v4.1-flash` boosts **C** to **100.0%** refusal accuracy, **76.0%** citation precision (+14.4 pp vs 8B), **4.50/5** faithfulness (+0.92), and **-22%** faster latency at only **\$3.79 per 1,000 research queries**, while local `qwen3-8b-8k` offers a **\$0 data-sovereign** on-prem alternative. See [TEST_REPORT.md](TEST_REPORT.md) and [eval/README.md](eval/README.md) for reproduction commands.
+**Key Takeaways:**
+1. **Structural Wins Over Naive RAG:** Across **both** local 8B and cloud DeepSeek, single-shot Naive RAG stays stuck at **33.3%** calculation accuracy (`70.0%` rule), proving deterministic Python tools and stateful verification are structural wins rather than small-model artifacts.
+2. **Adaptive Routing FinOps Pareto Frontier (`D` vs `C`):** On cloud `deepseek-v4.1-flash`, Adaptive Routing (`fast=13, fast_escalated=8, deep=9`) cuts **median latency by -42.2%** (`18.59s → 10.75s`), **mean latency by -26.5%** (`19.56s → 14.37s`), **LLM calls by -38.8%** (`139 → 85`), **tokens by -23.9%**, and **API cost by -24.8%** (`\$3.79 → \$2.85 / 1k queries`; factual lookups run in **1 call / 5.05s**, -69% latency) while keeping **100.0%** refusal accuracy, **0.0%** false refusals, **0.0%** unsupported numeric claims, **95.8%** citation page hit, highest **Evidence Recall@K (95.83%)**, and highest open-ended Judge **Pass Rate (66.7%) & Groundedness (4.25/5)**. On local `qwen3-8b-8k`, **D** matches **C**'s **96.7% (29/30)** rule correctness & **100% (6/6)** calculation accuracy (including live Fast-Path auto-escalation recovery on `FIN-FC-09`) with **-38.2%** fewer LLM calls and **-18.0%** fewer tokens.
+3. **Honest Trade-Offs:** On cloud `D`, rule correctness was `86.7%` vs `C`'s `93.3%` due to (a) `FIN-FC-07` where both C and D ran the identical grounded tool (`yoy_growth = -10.24%` on accounting-parenthesis negative expenses `$(36,428)m` vs `$(33,043)m`) and D flagged the sign artifact in `Limitations` while quoting the report's rounded `10%` in prose, (b) `FIN-RQ-05` where deterministic `fast_plan` had narrower initial coverage than C's LLM planner, and (c) +1/-1 cloud variance across deep-routed comparisons (`FIN-CM-06` upgraded, `FIN-CM-04` regressed). See [TEST_REPORT.md](TEST_REPORT.md) and [eval/README.md](eval/README.md) for reproduction commands.
 
 ---
 
@@ -300,7 +309,7 @@ Full cloud A/B/C tables & charts: [eval/reports/cloud_deepseek/BENCHMARK_REPORT.
 
 - **Text-based PDFs only:** Scanned / image-only PDFs are rejected with an explicit error (OCR is out of scope).
 - **Complex multi-header tables:** `join_table_rows()` and column-header carry handle standard income statements and note tables well, but nested sub-header grids can still challenge smaller LLMs when no nearby narrative percentage triggers consistency checks.
-- **Model & retrieval trade-offs:** Local 8B averages `25.1s` with lower open-ended faithfulness (`3.58/5` vs `4.50/5` on cloud `deepseek-v4.1-flash`), while cloud `full_agent` remains ~3.4× slower than single-shot cloud RAG (`19.6s` vs `5.8s`, `$3.79` vs `$1.36` per 1k queries) and occasionally under-retrieves both banks on dense guidance comparisons (`FIN-CM-07`). Remote OpenAI embedding endpoints remain unverified locally.
+- **Model, routing & retrieval trade-offs:** Local 8B averages `25.1s` with lower open-ended faithfulness (`3.58/5` vs `4.50/5` on cloud `deepseek-v4.1-flash`) and experiences laptop GPU thermal throttling on back-to-back local benchmark runs. Enabling `AGENT_ADAPTIVE_ROUTING=true` (`D`) cuts cloud median latency by **-42.2%** (`18.59s → 10.75s`) and API cost by **-24.8%** (`\$3.79 → \$2.85 / 1k q`), though dense multi-item qualitative queries (`FIN-RQ-05`) and accounting-negative expense signs (`FIN-FC-07`) still benefit from full deep planning or sign-aware expense normalization. Remote OpenAI embedding endpoints remain unverified locally.
 - **Single-user MVP scope:** No authentication, multi-tenancy, FX conversion, or multi-turn conversation memory (tracked in [ROADMAP.md](ROADMAP.md)).
 
 ---

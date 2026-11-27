@@ -120,7 +120,7 @@ def test_full_agent_wrapper_matches_eval_schema(db, settings, acme):
     assert res.evidence and res.answer.citations
 
 
-@pytest.mark.parametrize("sys_id", ["naive_rag", "rag_tools", "full_agent"])
+@pytest.mark.parametrize("sys_id", ["naive_rag", "rag_tools", "full_agent", "adaptive_agent"])
 def test_all_three_systems_run_in_extractive_mode(db, settings, acme, sys_id):
     res = run_eval_system(sys_id, "What is the liquidity coverage ratio?", [acme],
                           ExtractiveResearchModel(), HybridRetriever(db, settings), settings)
@@ -128,6 +128,36 @@ def test_all_three_systems_run_in_extractive_mode(db, settings, acme, sys_id):
     assert res.llm_calls == 0
     assert res.prompt_tokens is None
     assert res.evidence and res.answer.citations
+
+
+def test_adaptive_agent_eval_wrapper_fast_and_escalated(db, settings, acme):
+    # Clean single-doc factual lookup takes Fast-Path (1 LLM call, route_mode='fast')
+    chat_fast = ScriptedChatModel(script=[lambda msgs: _with_usage(answer_citing("12.5bn")(msgs), 140, 30)])
+    res_fast = run_eval_system("adaptive_agent", "What was Acme's profit before tax in 2025?", [acme],
+                               LLMResearchModel(chat_fast, model_name="mock"), HybridRetriever(db, settings), settings)
+    assert res_fast.system == "adaptive_agent"
+    assert res_fast.route_mode == "fast"
+    assert res_fast.retrieval_rounds == 1
+    assert res_fast.llm_calls == 1
+    assert res_fast.prompt_tokens == 140 and res_fast.completion_tokens == 30 and res_fast.total_tokens == 170
+    assert res_fast.answer.status == "answered" and res_fast.answer.citations
+    assert not chat_fast.script
+
+    # Missing year escalates from fast path into reflection (route_mode='fast_escalated')
+    esc_settings = settings.model_copy(update={"agent_max_retry_rounds": 1})
+    chat_esc = ScriptedChatModel(script=[
+        _with_usage(reflect(True), 120, 25),
+        _with_usage(reflect(True), 130, 25),
+        lambda msgs: _with_usage(
+            answer_citing("Acme", status="insufficient_evidence", text="2019 is not reported")(msgs), 150, 30
+        ),
+    ])
+    res_esc = run_eval_system("adaptive_agent", "What was Acme's profit before tax in 2019?", [acme],
+                              LLMResearchModel(chat_esc, model_name="mock"), HybridRetriever(db, esc_settings), esc_settings)
+    assert res_esc.system == "adaptive_agent"
+    assert res_esc.route_mode == "fast_escalated"
+    assert res_esc.answer.status == "insufficient_evidence"
+    assert not chat_esc.script
 
 
 def test_heuristic_comparison_of_reported_kpis_vs_explicit_calculation():

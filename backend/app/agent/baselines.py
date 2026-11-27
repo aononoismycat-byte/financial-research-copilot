@@ -14,8 +14,13 @@ Three configurations are exposed through an internal evaluation interface
   (value, currency, and stated-% consistency checks). No planning, no reflection,
   no additional retrieval rounds.
 * **C — ``full_agent``** (``FullAgentSystem``):
-  Wraps ``ResearchAgent`` (full 7-node LangGraph workflow) verbatim while
-  recording retrieval latency and token usage on the same ``EvalRunResult`` schema.
+  Wraps ``ResearchAgent`` (full 7-node LangGraph workflow with adaptive routing
+  explicitly disabled) while recording retrieval latency and token usage on the
+  same ``EvalRunResult`` schema.
+* **D — ``adaptive_agent``** (``AdaptiveAgentSystem``):
+  Wraps ``ResearchAgent`` with ``agent_adaptive_routing=True`` (9-node Adaptive
+  Routing graph: zero-LLM triage + Fast-Path + deterministic Fast Gate with
+  automatic escalation into reflection and self-correcting retries).
 
 Shared post-processing across A, B and C (explicitly documented for fair
 evaluation):
@@ -43,11 +48,11 @@ from app.tools.financial import CalculationResult
 
 log = logging.getLogger(__name__)
 
-SystemId = Literal["naive_rag", "rag_tools", "full_agent"]
+SystemId = Literal["naive_rag", "rag_tools", "full_agent", "adaptive_agent"]
 
 
 class EvalRunResult(BaseModel):
-    """Unified output emitted by A, B, and C for apples-to-apples benchmarking."""
+    """Unified output emitted by A, B, C, and D for apples-to-apples benchmarking."""
 
     system: SystemId
     answer: FinalAnswer
@@ -56,6 +61,7 @@ class EvalRunResult(BaseModel):
     retrieval_latency_s: float = 0.0
     total_latency_s: float = 0.0
     llm_calls: int = 0
+    route_mode: str | None = None
     prompt_tokens: int | None = None
     completion_tokens: int | None = None
     total_tokens: int | None = None
@@ -366,7 +372,7 @@ class FullAgentSystem:
     def __init__(self, model: ResearchModel, retriever: HybridRetriever, settings: Settings):
         self.model = model
         self.retriever = retriever
-        self.settings = settings
+        self.settings = settings.model_copy(update={"agent_adaptive_routing": False})
 
     def run(self, question: str, documents: list[dict[str, Any]]) -> EvalRunResult:
         t0 = time.monotonic()
@@ -408,6 +414,60 @@ class FullAgentSystem:
         )
 
 
+class AdaptiveAgentSystem:
+    """Configuration D: Adaptive-routed LangGraph Financial Research Agent."""
+
+    system_id: SystemId = "adaptive_agent"
+
+    def __init__(self, model: ResearchModel, retriever: HybridRetriever, settings: Settings):
+        self.model = model
+        self.retriever = retriever
+        self.settings = settings.model_copy(update={"agent_adaptive_routing": True})
+
+    def run(self, question: str, documents: list[dict[str, Any]]) -> EvalRunResult:
+        t0 = time.monotonic()
+        self.model.reset_usage()
+        timed = _TimedRetriever(self.retriever)
+        agent = ResearchAgent(self.model, timed, self.settings)  # type: ignore[arg-type]
+        error: str | None = None
+        route_mode: str | None = None
+        try:
+            state = agent.run(question, documents)
+            final = state["final"]
+            evidence = state.get("evidence", [])
+            rounds = state.get("retrieval_round", 0)
+            llm_calls = state.get("llm_calls", 0)
+            trace = state.get("trace", [])
+            raw_route = state.get("route_mode")
+            route_mode = "fast_escalated" if (raw_route == "fast" and state.get("escalated")) else raw_route
+        except Exception as exc:
+            log.exception("adaptive_agent run failed")
+            error = f"{type(exc).__name__}: {exc}"
+            final = FinalAnswer(
+                status="error",
+                answer_markdown=f"**Error.** Agent run failed: {error}",
+                warnings=[error],
+                mode=self.model.mode,
+                model=self.model.model_name,
+            )
+            evidence, rounds, llm_calls, trace = [], 0, 0, []
+
+        usage = self.model.usage_snapshot().as_optional_dict()
+        return EvalRunResult(
+            system=self.system_id,
+            answer=final,
+            evidence=evidence,
+            retrieval_rounds=rounds,
+            retrieval_latency_s=round(timed.total_s, 4),
+            total_latency_s=round(time.monotonic() - t0, 4),
+            llm_calls=llm_calls,
+            route_mode=route_mode,
+            trace=trace,
+            error=error,
+            **usage,
+        )
+
+
 def run_eval_system(
     system: SystemId,
     question: str,
@@ -416,11 +476,13 @@ def run_eval_system(
     retriever: HybridRetriever,
     settings: Settings,
 ) -> EvalRunResult:
-    """Internal evaluation entry point for A (naive_rag), B (rag_tools), C (full_agent)."""
+    """Internal evaluation entry point for A (naive_rag), B (rag_tools), C (full_agent), D (adaptive_agent)."""
     if system == "naive_rag":
         return NaiveRAGSystem(model, retriever, settings).run(question, documents)
     if system == "rag_tools":
         return RAGWithToolsSystem(model, retriever, settings).run(question, documents)
     if system == "full_agent":
         return FullAgentSystem(model, retriever, settings).run(question, documents)
+    if system == "adaptive_agent":
+        return AdaptiveAgentSystem(model, retriever, settings).run(question, documents)
     raise ValueError(f"Unknown evaluation system: {system!r}")

@@ -8,6 +8,7 @@ Used (a) to post-validate LLM outputs (e.g. years literally in the question),
 from __future__ import annotations
 
 import re
+from typing import Literal
 
 from app.agent.schemas import QuestionAnalysis, SearchTask
 
@@ -33,6 +34,11 @@ METRIC_SYNONYMS: dict[str, list[str]] = {
     "customer deposits": ["customer accounts", "customer deposits"],
     "staff costs": ["employee compensation and benefits", "staff costs", "employee pay", "total pay and benefits"],
     "loans": ["loans and advances to customers", "customer loans"],
+    "effective tax rate": ["effective tax rate", "effective rate", "tax expense"],
+    "total equity": ["total equity", "total shareholders' equity", "shareholders' equity"],
+    "share buybacks": ["share buy-backs", "share buybacks", "buy-back", "buyback"],
+    "employees": ["full-time equivalent", "employees", "headcount", "workforce"],
+    "tax expense": ["tax expense", "income tax", "taxation"],
 }
 
 _METRIC_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
@@ -53,6 +59,11 @@ _METRIC_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("customer deposits", re.compile(r"deposits|customer accounts", re.I)),
     ("loans", re.compile(r"loans and advances|customer loans|lending", re.I)),
     ("liquidity", re.compile(r"liquidity|funding|lcr\b|nsfr\b", re.I)),
+    ("effective tax rate", re.compile(r"effective tax rate|tax rate", re.I)),
+    ("total equity", re.compile(r"total (?:shareholders'? )?equity|shareholders'? equity", re.I)),
+    ("share buybacks", re.compile(r"share buy-?backs?|buy-?backs?", re.I)),
+    ("employees", re.compile(r"\bemployees?\b|headcount|full-time equivalent|\bfte\b", re.I)),
+    ("tax expense", re.compile(r"tax expense|income tax|taxation", re.I)),
     ("risk", re.compile(r"\brisks?\b", re.I)),
 ]
 
@@ -181,6 +192,70 @@ def match_companies(text: str, documents: list[dict]) -> list[str]:
     return list(dict.fromkeys(out))
 
 
+_POSSESSIVE_ENTITY_RE = re.compile(
+    r"\b([A-Z][A-Za-z&.-]+(?:\s+[A-Z][A-Za-z&.-]+){0,2})(?:['’]s|['’])(?=\s|$|[.,;?])"
+)
+_NON_COMPANY_TOKENS = {
+    "company", "bank", "group", "firm", "report", "board", "management", "year",
+    "hong", "kong", "china", "mainland", "asia", "europe", "london", "england",
+    "uk", "us", "usa", "wealth", "strategic", "annual", "financial", "ordinary",
+    "share", "shareholders", "tier", "equity", "common", "tangible", "return",
+    "net", "interest", "income", "profit", "tax", "revenue", "assets", "capital",
+    "liquidity", "credit", "risk", "risks", "ratio", "margin", "total", "reported",
+    "january", "february", "march", "april", "may", "june", "july", "august",
+    "september", "october", "november", "december", "full", "quarter", "note",
+}
+
+
+def has_unmatched_company_mention(question: str, documents: list[dict]) -> bool:
+    """True when the question appears to name a company absent from the selected documents."""
+    if not documents:
+        return False
+    doc_tokens: set[str] = set()
+    has_named_doc = False
+    for d in documents:
+        comp = (d.get("company") or "").strip()
+        if comp:
+            has_named_doc = True
+        blob = f"{comp} {d.get('original_name') or ''}".lower()
+        doc_tokens.update(tok for tok in re.findall(r"[a-z0-9]+", blob) if len(tok) >= 3)
+
+    for phrase in _POSSESSIVE_ENTITY_RE.findall(question or ""):
+        tokens = [t.lower() for t in re.findall(r"[A-Za-z0-9]+", phrase) if len(t) >= 3]
+        meaningful = [t for t in tokens if t not in _NON_COMPANY_TOKENS]
+        if meaningful and not any(t in doc_tokens for t in meaningful):
+            return True
+
+    if has_named_doc and not match_companies(question, documents):
+        # Look for non-sentence-initial capitalized proper nouns not matching the selected document.
+        tail = re.sub(r"^\s*[A-Z][a-z]+", "", question or "")
+        for tok in re.findall(r"\b([A-Z][a-z]{2,})\b", tail):
+            low = tok.lower()
+            if low not in _NON_COMPANY_TOKENS and low not in doc_tokens:
+                return True
+    return False
+
+
+def classify_route(question: str, documents: list[dict]) -> tuple[Literal["fast", "deep"], str, QuestionAnalysis]:
+    """Zero-LLM adaptive routing triage: decide Fast-Path vs Deep-Research Path."""
+    analysis = heuristic_analysis(question, documents)
+    q_years = extract_years(question)
+    years = sorted(set(analysis.years) | set(q_years))
+    if analysis.calculation_type == "yoy_growth" and len(years) == 1:
+        years = [years[0] - 1, years[0]]
+    analysis.years = years
+
+    if len(documents) > 1 or analysis.intent == "comparison":
+        return "deep", "multi-document or comparison query", analysis
+    if has_unmatched_company_mention(question, documents):
+        return "deep", "unmatched company mention requires reflection", analysis
+    if detect_future_realised_years(question, analysis.years, documents):
+        return "deep", "future realised period requires reflection", analysis
+    if extract_quarters(question):
+        return "deep", "quarter-specific period requires reflection", analysis
+    return "fast", f"single-doc {analysis.intent}", analysis
+
+
 def heuristic_analysis(question: str, documents: list[dict]) -> QuestionAnalysis:
     metrics = detect_metrics(question)
     years = extract_years(question)
@@ -200,7 +275,7 @@ def heuristic_analysis(question: str, documents: list[dict]) -> QuestionAnalysis
         intent = "calculation"
     elif _QUAL_RE.search(question):
         intent = "qualitative"
-    elif metrics:
+    elif metrics or re.match(r"^\s*(what|how much|how many)\b", question or "", re.I):
         intent = "metric_lookup"
     else:
         intent = "other"

@@ -412,3 +412,157 @@ def test_future_target_guidance_question_is_allowed(db, settings, ingest):
     state = agent.run("What is Acme's target RoTE for 2026?", [doc])
     assert state["reflection"].is_sufficient is True
     assert state["final"].status == "answered"
+
+
+# ---------------------------------------------------------------- adaptive routing tests
+
+
+def test_adaptive_graph_has_route_and_fast_gate_edges(db, settings):
+    adaptive_settings = settings.model_copy(update={"agent_adaptive_routing": True})
+    agent = ResearchAgent(ExtractiveResearchModel(), HybridRetriever(db, adaptive_settings), adaptive_settings)
+    g = agent.graph.get_graph()
+    names = set(g.nodes)
+    assert {"route_query", "fast_plan", "analyze_question", "plan_research", "retrieve_evidence",
+            "calculate", "reflect", "refine_queries", "final_answer"} <= names
+    conditional = {(e.source, e.target) for e in g.edges if e.conditional}
+    assert ("route_query", "fast_plan") in conditional
+    assert ("route_query", "analyze_question") in conditional
+    assert ("retrieve_evidence", "final_answer") in conditional
+    assert ("retrieve_evidence", "reflect") in conditional
+    assert ("calculate", "final_answer") in conditional
+    assert ("calculate", "reflect") in conditional
+
+
+def test_adaptive_fast_path_skips_analyze_plan_and_reflect_for_metric_lookup(db, settings, acme):
+    adaptive_settings = settings.model_copy(update={"agent_adaptive_routing": True})
+    agent, chat = make_agent(db, adaptive_settings, [answer_citing("12.5bn")])
+    state = agent.run("What was Acme's profit before tax in 2025?", [acme])
+    assert nodes(state) == ["route_query", "fast_plan", "retrieve_evidence", "final_answer"]
+    assert state["route_mode"] == "fast"
+    assert state["escalated"] is False
+    assert state["llm_calls"] == 1
+    assert state["final"].status == "answered"
+    assert state["final"].citations
+    assert not chat.script
+
+
+def test_adaptive_fast_path_skips_reflect_when_calculation_grounded(db, settings, acme):
+    adaptive_settings = settings.model_copy(update={"agent_adaptive_routing": True})
+
+    def calc(messages):
+        eid = eid_with(messages, "12,500")
+        return tool_msg("yoy_growth", {
+            "metric": "Profit before tax", "current_value": 12500, "current_unit": "$m", "current_period": "FY2025",
+            "prior_value": 11000, "prior_unit": "$m", "prior_period": "FY2024", "evidence_ids": [eid]})
+
+    agent, chat = make_agent(db, adaptive_settings, [
+        calc,
+        answer_citing("12,500", text="Profit before tax grew 13.64% to $12,500m"),
+    ])
+    state = agent.run("How did Acme's profit before tax change year over year from 2024 to 2025?", [acme])
+    assert nodes(state) == ["route_query", "fast_plan", "retrieve_evidence", "calculate", "final_answer"]
+    assert state["route_mode"] == "fast"
+    assert state["escalated"] is False
+    assert state["llm_calls"] == 2
+    assert len(state["final"].calculations) == 1 and state["final"].calculations[0].grounded
+    assert state["final"].status == "answered"
+    assert not chat.script
+
+
+def test_adaptive_fast_path_escalates_on_ungrounded_calc_and_recovers(db, settings, acme):
+    adaptive_settings = settings.model_copy(update={"agent_adaptive_routing": True, "agent_max_retry_rounds": 1})
+
+    def bad_calc(messages):
+        eid = eid_with(messages, "12,500")
+        return tool_msg("yoy_growth", {
+            "metric": "Profit before tax", "current_value": 99999, "current_unit": "$m", "current_period": "FY2025",
+            "prior_value": 11000, "prior_unit": "$m", "prior_period": "FY2024", "evidence_ids": [eid]})
+
+    def good_calc(messages):
+        eid = eid_with(messages, "12,500")
+        return tool_msg("yoy_growth", {
+            "metric": "Profit before tax", "current_value": 12500, "current_unit": "$m", "current_period": "FY2025",
+            "prior_value": 11000, "prior_unit": "$m", "prior_period": "FY2024", "evidence_ids": [eid]})
+
+    agent, chat = make_agent(db, adaptive_settings, [
+        bad_calc,
+        reflect(False, ["income statement profit before tax 2024 2025"], gap="ungrounded input"),
+        good_calc,
+        reflect(True),
+        answer_citing("12,500", text="Profit before tax grew 13.64% to $12,500m"),
+    ])
+    state = agent.run("How did Acme's profit before tax change year over year from 2024 to 2025?", [acme])
+    assert state["route_mode"] == "fast"
+    assert state["escalated"] is True
+    assert nodes(state).count("retrieve_evidence") == 2
+    assert nodes(state).count("calculate") == 2
+    assert any("escalated from fast path" in ev.detail for ev in state["trace"] if ev.node == "reflect")
+    assert any(c.ok and c.grounded for c in state["final"].calculations)
+    assert state["final"].status == "answered"
+    assert not chat.script
+
+
+def test_adaptive_routes_comparison_and_unknown_company_to_deep_path(db, settings, ingest, acme_pdf):
+    adaptive_settings = settings.model_copy(update={"agent_adaptive_routing": True})
+    a = catalog(ingest(acme_pdf))
+    b = catalog(ingest(make_pdf([
+        "Beta Bank plc\nAnnual Report 2025\nLiquidity risk coverage ratio (LCR) was 151% at year end."
+    ] * 2), name="beta-2025.pdf"))
+
+    # Multi-doc comparison routes directly to deep path (analyze_question + plan_research)
+    agent1, chat1 = make_agent(db, adaptive_settings, [
+        analysis(intent="comparison", metrics=["liquidity"], companies=["Acme", "Beta"]),
+        plan("liquidity risk"), reflect(True), answer_citing("Liquidity", text="Both discuss liquidity"),
+    ])
+    s1 = agent1.run("Compare liquidity risk of Acme and Beta", [a, b])
+    assert s1["route_mode"] == "deep"
+    assert "fast_plan" not in nodes(s1)
+    assert "analyze_question" in nodes(s1) and "plan_research" in nodes(s1)
+    assert not chat1.script
+
+    # Unmatched company mention on single doc routes directly to deep path
+    refusal = tool_msg("DraftAnswer", {
+        "status": "insufficient_evidence",
+        "direct_answer": "The selected document does not include figures for Barclays [E1].",
+        "analysis": "", "uncertainty": "",
+    })
+    agent2, chat2 = make_agent(db, adaptive_settings.model_copy(update={"agent_max_retry_rounds": 0}), [
+        analysis(companies=["Barclays"]), plan("Barclays profit before tax 2025"), reflect(False, [], gap="wrong company"), refusal,
+    ])
+    s2 = agent2.run("What was Barclays' profit before tax in 2025?", [a])
+    assert s2["route_mode"] == "deep"
+    assert "fast_plan" not in nodes(s2)
+    assert "analyze_question" in nodes(s2)
+    assert s2["final"].status == "insufficient_evidence"
+    assert not chat2.script
+
+
+def test_adaptive_fast_path_escalates_on_missing_year_and_routes_future_realised_deep(db, settings, acme):
+    adaptive_settings = settings.model_copy(update={"agent_adaptive_routing": True, "agent_max_retry_rounds": 1})
+
+    # Missing historical year: fast path -> Fast Gate fails -> escalates to reflect -> retry -> refuses
+    agent1, chat1 = make_agent(db, adaptive_settings, [
+        reflect(True),
+        reflect(True),
+        answer_citing("Acme", status="insufficient_evidence", text="2019 figures are not reported in this document"),
+    ])
+    s1 = agent1.run("What was Acme's profit before tax in 2019?", [acme])
+    assert s1["route_mode"] == "fast"
+    assert s1["escalated"] is True
+    assert s1["reflection"].is_sufficient is False
+    assert "2019" in s1["reflection"].knowledge_gap
+    assert s1["final"].status == "insufficient_evidence"
+    assert not chat1.script
+
+    # Future realised quarter: routed directly to deep path upfront
+    agent2, chat2 = make_agent(db, adaptive_settings, [
+        analysis(intent="metric_lookup", years=[2026], metrics=["revenue"]),
+        plan("Q1 2026 revenue"),
+        reflect(True),
+        answer_citing("Acme", status="answered", text="Revenue was $12.5bn"),
+    ])
+    s2 = agent2.run("What was Acme's actual realised Q1 2026 revenue?", [acme])
+    assert s2["route_mode"] == "deep"
+    assert "fast_plan" not in nodes(s2)
+    assert s2["final"].status == "insufficient_evidence"
+    assert not chat2.script

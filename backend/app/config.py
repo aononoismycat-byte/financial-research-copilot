@@ -63,6 +63,7 @@ class Settings(BaseSettings):
     llm_reasoning_effort: str | None = None
 
     # ---- Agent budgets ------------------------------------------------------
+    agent_adaptive_routing: bool = False  # fast-path simple single-doc queries, escalate to deep reflection on gaps
     agent_max_retry_rounds: int = 2  # extra retrieval rounds after the first
     agent_max_llm_calls: int = 12
     agent_timeout_s: float = 600.0

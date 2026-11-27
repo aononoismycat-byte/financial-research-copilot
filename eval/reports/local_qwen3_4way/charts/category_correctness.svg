@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="420" viewBox="0 0 860 420">
+<rect width="100%" height="100%" fill="#ffffff" rx="8"/>
+<style>text{font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;}</style>
+<text x="64" y="28" font-size="16" font-weight="700" fill="#0f172a">Rule-Based Answer Correctness by Category (A vs B vs C vs D)</text>
+<text x="64" y="46" font-size="11.5" fill="#64748b">Run type: live_llm · Model: qwen3-8b-8k · Split: test (n=30)</text>
+<rect x="64" y="55" width="11" height="11" rx="2" fill="#94a3b8"/>
+<text x="80" y="64" font-size="11" fill="#334155">A: Naive RAG</text>
+<rect x="199" y="55" width="11" height="11" rx="2" fill="#3b82f6"/>
+<text x="215" y="64" font-size="11" fill="#334155">B: RAG + Tools</text>
+<rect x="334" y="55" width="11" height="11" rx="2" fill="#10b981"/>
+<text x="350" y="64" font-size="11" fill="#334155">C: Full LangGraph Agent</text>
+<rect x="521" y="55" width="11" height="11" rx="2" fill="#8b5cf6"/>
+<text x="537" y="64" font-size="11" fill="#334155">D: Adaptive Agent</text>
+<line x1="64" y1="348.0" x2="836" y2="348.0" stroke="#e2e8f0" stroke-width="1"/>
+<text x="56" y="352.0" font-size="10.5" fill="#64748b" text-anchor="end">0%</text>
+<line x1="64" y1="297.2" x2="836" y2="297.2" stroke="#e2e8f0" stroke-width="1"/>
+<text x="56" y="301.2" font-size="10.5" fill="#64748b" text-anchor="end">20%</text>
+<line x1="64" y1="246.4" x2="836" y2="246.4" stroke="#e2e8f0" stroke-width="1"/>
+<text x="56" y="250.4" font-size="10.5" fill="#64748b" text-anchor="end">40%</text>
+<line x1="64" y1="195.6" x2="836" y2="195.6" stroke="#e2e8f0" stroke-width="1"/>
+<text x="56" y="199.6" font-size="10.5" fill="#64748b" text-anchor="end">60%</text>
+<line x1="64" y1="144.8" x2="836" y2="144.8" stroke="#e2e8f0" stroke-width="1"/>
+<text x="56" y="148.8" font-size="10.5" fill="#64748b" text-anchor="end">80%</text>
+<line x1="64" y1="94.0" x2="836" y2="94.0" stroke="#e2e8f0" stroke-width="1"/>
+<text x="56" y="98.0" font-size="10.5" fill="#64748b" text-anchor="end">100%</text>
+<rect x="79.6" y="94.0" width="27.8" height="254.0" rx="3" fill="#94a3b8"/>
+<text x="93.5" y="89.0" font-size="9" font-weight="600" fill="#1e293b" text-anchor="middle">100%</text>
+<rect x="111.4" y="94.0" width="27.8" height="254.0" rx="3" fill="#3b82f6"/>
+<text x="125.3" y="89.0" font-size="9" font-weight="600" fill="#1e293b" text-anchor="middle">100%</text>
+<rect x="143.2" y="94.0" width="27.8" height="254.0" rx="3" fill="#10b981"/>
+<text x="157.1" y="89.0" font-size="9" font-weight="600" fill="#1e293b" text-anchor="middle">100%</text>
+<rect x="175.0" y="94.0" width="27.8" height="254.0" rx="3" fill="#8b5cf6"/>
+<text x="188.9" y="89.0" font-size="9" font-weight="600" fill="#1e293b" text-anchor="middle">100%</text>
+<text x="141.2" y="366.0" font-size="11" fill="#334155" text-anchor="middle">Factual</text>
+<text x="141.2" y="380.0" font-size="11" fill="#334155" text-anchor="middle">Extraction</text>
+<rect x="234.0" y="263.4" width="27.8" height="84.6" rx="3" fill="#94a3b8"/>
+<text x="247.9" y="258.4" font-size="9" font-weight="600" fill="#1e293b" text-anchor="middle">33%</text>
+<rect x="265.8" y="136.4" width="27.8" height="211.6" rx="3" fill="#3b82f6"/>
+<text x="279.7" y="131.4" font-size="9" font-weight="600" fill="#1e293b" text-anchor="middle">83%</text>
+<rect x="297.6" y="94.0" width="27.8" height="254.0" rx="3" fill="#10b981"/>
+<text x="311.5" y="89.0" font-size="9" font-weight="600" fill="#1e293b" text-anchor="middle">100%</text>
+<rect x="329.4" y="94.0" width="27.8" height="254.0" rx="3" fill="#8b5cf6"/>
+<text x="343.3" y="89.0" font-size="9" font-weight="600" fill="#1e293b" text-anchor="middle">100%</text>
+<text x="295.6" y="366.0" font-size="11" fill="#334155" text-anchor="middle">Financial</text>
+<text x="295.6" y="380.0" font-size="11" fill="#334155" text-anchor="middle">Calculation</text>
+<rect x="388.4" y="136.4" width="27.8" height="211.6" rx="3" fill="#94a3b8"/>
+<text x="402.3" y="131.4" font-size="9" font-weight="600" fill="#1e293b" text-anchor="middle">83%</text>
+<rect x="420.2" y="178.6" width="27.8" height="169.4" rx="3" fill="#3b82f6"/>
+<text x="434.1" y="173.6" font-size="9" font-weight="600" fill="#1e293b" text-anchor="middle">67%</text>
+<rect x="452.0" y="94.0" width="27.8" height="254.0" rx="3" fill="#10b981"/>
+<text x="465.9" y="89.0" font-size="9" font-weight="600" fill="#1e293b" text-anchor="middle">100%</text>
+<rect x="483.8" y="94.0" width="27.8" height="254.0" rx="3" fill="#8b5cf6"/>
+<text x="497.7" y="89.0" font-size="9" font-weight="600" fill="#1e293b" text-anchor="middle">100%</text>
+<text x="450.0" y="366.0" font-size="11" fill="#334155" text-anchor="middle">Cross-Doc</text>
+<text x="450.0" y="380.0" font-size="11" fill="#334155" text-anchor="middle">Comparison</text>
+<rect x="542.8" y="136.4" width="27.8" height="211.6" rx="3" fill="#94a3b8"/>
+<text x="556.7" y="131.4" font-size="9" font-weight="600" fill="#1e293b" text-anchor="middle">83%</text>
+<rect x="574.6" y="136.4" width="27.8" height="211.6" rx="3" fill="#3b82f6"/>
+<text x="588.5" y="131.4" font-size="9" font-weight="600" fill="#1e293b" text-anchor="middle">83%</text>
+<rect x="606.4" y="94.0" width="27.8" height="254.0" rx="3" fill="#10b981"/>
+<text x="620.3" y="89.0" font-size="9" font-weight="600" fill="#1e293b" text-anchor="middle">100%</text>
+<rect x="638.2" y="94.0" width="27.8" height="254.0" rx="3" fill="#8b5cf6"/>
+<text x="652.1" y="89.0" font-size="9" font-weight="600" fill="#1e293b" text-anchor="middle">100%</text>
+<text x="604.4" y="366.0" font-size="11" fill="#334155" text-anchor="middle">Risk &amp;</text>
+<text x="604.4" y="380.0" font-size="11" fill="#334155" text-anchor="middle">Qualitative</text>
+<rect x="697.2" y="221.0" width="27.8" height="127.0" rx="3" fill="#94a3b8"/>
+<text x="711.1" y="216.0" font-size="9" font-weight="600" fill="#1e293b" text-anchor="middle">50%</text>
+<rect x="729.0" y="136.4" width="27.8" height="211.6" rx="3" fill="#3b82f6"/>
+<text x="742.9" y="131.4" font-size="9" font-weight="600" fill="#1e293b" text-anchor="middle">83%</text>
+<rect x="760.8" y="136.4" width="27.8" height="211.6" rx="3" fill="#10b981"/>
+<text x="774.7" y="131.4" font-size="9" font-weight="600" fill="#1e293b" text-anchor="middle">83%</text>
+<rect x="792.6" y="136.4" width="27.8" height="211.6" rx="3" fill="#8b5cf6"/>
+<text x="806.5" y="131.4" font-size="9" font-weight="600" fill="#1e293b" text-anchor="middle">83%</text>
+<text x="758.8" y="366.0" font-size="11" fill="#334155" text-anchor="middle">Insufficient</text>
+<text x="758.8" y="380.0" font-size="11" fill="#334155" text-anchor="middle">Evidence</text>
+</svg>
