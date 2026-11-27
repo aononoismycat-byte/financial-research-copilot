@@ -120,7 +120,8 @@ jobs:
           pdf_bytes = subprocess.check_output([
               "docker", "compose", "exec", "-T", "backend", "python", "-c",
               "import sys, pymupdf; d=pymupdf.open(); p=d.new_page(); "
-              "p.insert_text((50,72), 'Acme Bank plc Annual Report 2025. ' * 15 + 'Profit before tax was $12.5bn.'); "
+              "p.insert_textbox(pymupdf.Rect(50, 50, 540, 750), "
+              "('Acme Bank plc Annual Report 2025.\\n' * 12) + 'Reported profit before tax was $12.5bn in 2025.'); "
               "sys.stdout.buffer.write(d.tobytes())"
           ])
           open("/tmp/smoke.pdf", "wb").write(pdf_bytes)
