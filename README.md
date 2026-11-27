@@ -31,7 +31,11 @@
 
 ---
 
-## 1. Product Screenshots
+## 1. Live Demo & Product Screenshots
+
+**22-second walkthrough (real HSBC 372-page FY2025 Annual Report + local `qwen3-8b-8k`):** watch the agent stream live SSE nodes, catch and reject an ungrounded Round-1 calculation (`+20.36%` on p.233), trigger a conditional retry, compute the verified **`+5.89%`** Note 5 result in Python, and deep-link citation `[E8]` straight to **Page 296**.
+
+![Live S5 Self-Correction Demo](docs/screenshots/demo-s5-retry.gif)
 
 | Document Management & Indexing | Grounded Calculation & Live SSE Agent Trace | Multi-Round Retry, Verification & Page-296 Source |
 |---|---|---|
