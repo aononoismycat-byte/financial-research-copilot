@@ -4,16 +4,13 @@
   <a href="README.md">English</a> | <strong>简体中文</strong>
 </p>
 
-<!-- 推送到 GitHub 后取消注释并替换 <owner>/<repo> 即可显示实时 CI 绿标：
-[![CI](https://github.com/<owner>/<repo>/actions/workflows/ci.yml/badge.svg)](https://github.com/<owner>/<repo>/actions/workflows/ci.yml)
--->
+[![CI](https://github.com/aononoismycat-byte/financial-research-copilot/actions/workflows/ci.yml/badge.svg)](https://github.com/aononoismycat-byte/financial-research-copilot/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-REST%20%2B%20SSE-009688?logo=fastapi&logoColor=white)
 ![LangGraph](https://img.shields.io/badge/LangGraph-1.x%20StateGraph-1C3C3C)
 ![React](https://img.shields.io/badge/React-19%20%2B%20TypeScript-61DAFB?logo=react&logoColor=000000)
 ![Docker](https://img.shields.io/badge/Docker-Compose%20%2B%20Nginx-2496ED?logo=docker&logoColor=white)
 ![Tests](https://img.shields.io/badge/Automated%20Tests-140%20Passing-2EA44F)
-![CI](https://img.shields.io/badge/CI-GitHub%20Actions-2088FF?logo=githubactions&logoColor=white)
 ![License](https://img.shields.io/badge/License-MIT%20(PyMuPDF%20AGPL--3.0)-yellow)
 
 **一款可审计、可私有化部署的 LangGraph 金融文档研究智能体。** 用户上传数百页上市公司财报 PDF，用自然语言提问，系统通过**混合检索 + 确定性 Python 财务计算 + 三层事实核验 + 有界反思重试闭环 + 可选自适应快慢路由（Adaptive Routing）**，输出每一条关键数字都能溯源到原 PDF 页码的分析结论；当财报证据不足时明确拒答、绝不编造。
@@ -222,7 +219,7 @@ stateDiagram-v2
 完整容器运维、宿主机 Ollama 跨平台连通与云端部署说明见 [DEPLOYMENT.md](DEPLOYMENT.md)：
 
 ```bash
-git clone <repository-url> financial-research-copilot
+git clone https://github.com/aononoismycat-byte/financial-research-copilot.git
 cd financial-research-copilot
 
 # 1) 初始化环境配置（默认零密钥 extractive 模式，可直接体验完整检索与引用链路）

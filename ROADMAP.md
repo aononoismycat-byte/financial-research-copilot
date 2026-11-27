@@ -1,30 +1,31 @@
-# Roadmap (out of scope for the current version)
+# Roadmap
 
-Ideas noted during development; intentionally **not** implemented to keep the MVP scope.
+Tracks post-MVP milestones already delivered in this repository alongside intentional next-horizon scope boundaries for a multi-user V2.
 
-## Retrieval & documents
-- Proper table extraction (PyMuPDF `find_tables()` / Camelot) for selected financial-statement pages, storing
-  tables as structured rows with column headers (year, unit) so column→year mapping is explicit.
-- OCR fallback (Tesseract / PaddleOCR) for scanned reports.
-- Cross-encoder re-ranking (e.g. `bge-reranker-base`) after RRF.
-- Section-aware chunking using the PDF outline/TOC (attach "Risk review > Liquidity" to each chunk).
-- Automatic fiscal-period detection per table column.
+## Delivered Post-MVP Milestones
+- [x] **One-Command Container & Proxy Stack:** Multi-stage `backend/Dockerfile` + `frontend/Dockerfile` (`nginx:1.27-alpine` unbuffered SSE reverse proxy), `compose.yaml` persistent volume, and Ubuntu GitHub Actions CI ([DEPLOYMENT.md](DEPLOYMENT.md)).
+- [x] **Verified 60-Question Financial QA Benchmark:** `12 dev / 48 test` across 5 categories with `137` verbatim PDF quotes, `15` Python-recomputed formulas, and `10` programmatic absence checks ([eval/README.md](eval/README.md)).
+- [x] **Eval-Driven Closed Loop (`v1 → v2`):** Root-cause fixes lifting held-out rule accuracy `83.3% → 96.7%`, cutting false refusals `20.8% → 4.2%`, and eliminating unsupported numeric claim warnings ([eval/reports/V1_VS_V2_COMPARISON.md](eval/reports/V1_VS_V2_COMPARISON.md)).
+- [x] **Cross-Model & FinOps Benchmarking:** Controlled comparison between local `qwen3-8b-8k` (`$0` on-prem) and cloud `deepseek-v4.1-flash` ([eval/reports/LOCAL_VS_CLOUD_COMPARISON.md](eval/reports/LOCAL_VS_CLOUD_COMPARISON.md)).
+- [x] **Adaptive Fast/Deep Routing (`D: adaptive_agent`):** Zero-LLM query triage + deterministic Fast Gate cutting LLM calls `-38%` to `-39%` and cloud median latency `-42.2%` while preserving auto-escalation self-correction ([eval/reports/cloud_deepseek_4way/BENCHMARK_REPORT.md](eval/reports/cloud_deepseek_4way/BENCHMARK_REPORT.md)).
+- [x] **Stage-2 ONNX Cross-Encoder Reranker (`RRF+CE` Fusion):** 3-signal rank fusion (`jinaai/jina-reranker-v1-turbo-en`, `w=0.4`) overcoming prose-over-table bias and lifting single-shot Cloud `B` rule accuracy `86.7% → 93.3%` ([eval/reports/RERANKER_ABLATION.md](eval/reports/RERANKER_ABLATION.md)).
 
-## Agent
-- Conversation memory / follow-up questions (LangGraph checkpointer keyed by thread id).
-- Parallel per-query retrieval with LangGraph `Send` (as in the reference project) once queries become expensive.
-- Answer-level self-consistency check (second pass verifying each sentence against its citations).
-- Structured extraction of a small "financial facts" table per document at ingest time for exact lookups.
-- FX conversion tool with dated rates (currently cross-currency calculations are refused).
+## Next-Horizon V2 Scope (Intentionally Deferred)
 
-## Evaluation
-- Golden Q&A set (≥50 questions over several banks) with automatic scoring of numeric accuracy and citation precision.
-- Benchmark hosted models (GPT-4o-mini, Gemini 2.5 Flash, DeepSeek) vs. the local Qwen3-8B.
-- LangSmith / OpenTelemetry tracing.
+### Retrieval & Document Understanding
+- [ ] Layout-aware structured table extraction (PyMuPDF `find_tables()` / Docling) storing explicit `(row_label, column_header, year, unit)` cells for nested multi-header grids.
+- [ ] OCR fallback (PaddleOCR / Tesseract) for scanned image-only filings.
+- [ ] Section-hierarchy breadcrumbs from PDF outlines/TOC (`Risk review > Credit risk > CRE`) attached to chunks.
+- [ ] Optional GPU ExecutionProvider (`CUDAExecutionProvider`) for sub-100ms Cross-Encoder reranking on multi-query agent plans.
 
-## Product / ops
-- Docker Compose for one-command start.
-- Authentication and per-user document isolation.
-- PDF viewer embedded in the UI with highlight of the cited passage.
-- Postgres + pgvector if the corpus grows beyond a few dozen reports.
-- Commercial-license-friendly PDF backend option (pypdf) because PyMuPDF is AGPL.
+### Agent & Financial Tools
+- [ ] Multi-turn conversation memory via LangGraph checkpointer (`SqliteSaver` / `AsyncPostgresSaver`) keyed by thread ID.
+- [ ] Sign-aware accounting-parenthesis normalization in `yoy_growth` / `percent_change` for expense line items printed as `$(36,428)m`.
+- [ ] Parallel per-document retrieval fan-out using LangGraph `Send` API for 5+ document comparison portfolios.
+- [ ] Dated FX conversion tool (cross-currency arithmetic is currently refused by design).
+
+### Product, Observability & Enterprise Ops
+- [ ] Embedded PDF viewer pane with bounding-box highlight of cited `[E#]` snippets.
+- [ ] OpenTelemetry / LangSmith trace export alongside built-in SSE timeline.
+- [ ] Authentication, RBAC, and Postgres + `pgvector` multi-tenant storage for 100+ filing corpora.
+- [ ] Permissive-license PDF parser backend adapter (`pypdf` / `pdfplumber`) as a drop-in alternative to AGPL-3.0 PyMuPDF for closed-source commercial deployments.

@@ -24,8 +24,9 @@ Not reused: Gemini/Google Search integration, LangGraph Server deployment, UI co
 | FastAPI, Starlette, Uvicorn | MIT / BSD-3 | HTTP API |
 | Pydantic, pydantic-settings | MIT | schemas, configuration |
 | PyMuPDF | **AGPL-3.0** (or Artifex commercial) | PDF text extraction |
-| fastembed (Qdrant), onnxruntime | Apache-2.0 / MIT | local embeddings |
-| BAAI/bge-small-en-v1.5 (model weights) | MIT | embedding model |
+| fastembed (Qdrant), onnxruntime | Apache-2.0 / MIT | local embeddings & optional Stage-2 cross-encoder reranking |
+| BAAI/bge-small-en-v1.5 (model weights) | MIT | default Stage-1 dense embedding model |
+| jinaai/jina-reranker-v1-turbo-en (model weights) | Apache-2.0 | optional Stage-2 ONNX cross-encoder reranker |
 | NumPy, httpx | BSD-3 | vectors, HTTP client |
 | React, Vite, Tailwind CSS, lucide-react, react-markdown | MIT / ISC | front-end |
 | Vitest, Testing Library, pytest | MIT | tests |

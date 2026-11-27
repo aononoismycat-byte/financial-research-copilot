@@ -4,16 +4,13 @@
   <strong>English</strong> | <a href="README_CN.md">简体中文</a>
 </p>
 
-<!-- Uncomment after pushing to GitHub (replace <owner>/<repo>):
-[![CI](https://github.com/<owner>/<repo>/actions/workflows/ci.yml/badge.svg)](https://github.com/<owner>/<repo>/actions/workflows/ci.yml)
--->
+[![CI](https://github.com/aononoismycat-byte/financial-research-copilot/actions/workflows/ci.yml/badge.svg)](https://github.com/aononoismycat-byte/financial-research-copilot/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-REST%20%2B%20SSE-009688?logo=fastapi&logoColor=white)
 ![LangGraph](https://img.shields.io/badge/LangGraph-1.x%20StateGraph-1C3C3C)
 ![React](https://img.shields.io/badge/React-19%20%2B%20TypeScript-61DAFB?logo=react&logoColor=000000)
 ![Docker](https://img.shields.io/badge/Docker-Compose%20%2B%20Nginx-2496ED?logo=docker&logoColor=white)
 ![Tests](https://img.shields.io/badge/Automated%20Tests-140%20Passing-2EA44F)
-![CI](https://img.shields.io/badge/CI-GitHub%20Actions-2088FF?logo=githubactions&logoColor=white)
 ![License](https://img.shields.io/badge/License-MIT%20(PyMuPDF%20AGPL--3.0)-yellow)
 
 **An auditable, LangGraph-orchestrated financial document research agent** that turns raw corporate annual reports (PDF) into page-cited analysis, deterministic Python financial calculations, and honest refusals when evidence is missing. Built with **LangGraph · FastAPI · React/TypeScript · SQLite FTS5 + local ONNX embeddings · PyMuPDF**, packaged for private Docker/Nginx deployment with GitHub Actions CI, optional **Adaptive Fast/Deep Routing**, and a reproducible 60-question A/B/C/D RAG benchmark.
@@ -145,7 +142,7 @@ A real end-to-end failure observed on the **372-page HSBC Holdings plc Annual Re
 Full container, host-Ollama networking (Windows/macOS/Linux), and cloud deployment instructions are in [DEPLOYMENT.md](DEPLOYMENT.md).
 
 ```bash
-git clone <repository-url> financial-research-copilot
+git clone https://github.com/aononoismycat-byte/financial-research-copilot.git
 cd financial-research-copilot
 
 # 1) Configure environment (defaults to zero-key extractive mode)
