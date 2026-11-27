@@ -200,7 +200,7 @@ def build_report(
         lines += [
             f"## {sec}. Optional LLM-as-a-Judge Results (Open-Ended Categories Only)",
             "",
-            "> **Caveat:** Judge scores are produced by a local LLM and kept strictly separate from exact/rule metrics; they are subject to model bias and are not treated as ground truth.",
+            "> **Caveat:** Judge scores are produced by an LLM judge and kept strictly separate from exact/rule metrics; they are subject to model bias and are not treated as ground truth.",
             "",
             "| System | Judge Model | N | Pass Rate | Faithfulness (1–5) | Completeness (1–5) | Groundedness (1–5) |",
             "|---|---|---|---|---|---|---|",
@@ -275,7 +275,7 @@ def build_report(
         "- **Controlled variables:** Identical frozen SQLite corpus & chunks (`1200/200`), identical `fastembed:BAAI/bge-small-en-v1.5` + FTS5 hybrid retriever, identical `retrieval_top_k=6`, identical LLM (`temperature=0`), sequential execution with no concurrent indexing, and explicit model warm-up prior to timing.",
         "- **Shared post-processing:** `validate_citations`, `build_citations`, and `unverified_numbers` warning generation are shared across A, B, and C so citation formatting and unsupported-number telemetry are measured on identical footing. Note that `unverified_numbers` flags literal formula constants such as `100` (from `* 100` in percentage explanations) when `100` does not appear verbatim in the cited passage.",
         f"- **Sample size & uncertainty:** 95% Wilson confidence intervals are reported above; small per-category sample sizes ({cat_span} items per category in this run) mean modest percentage differences should not be over-interpreted as universal statistical proof.",
-        "- **Single local model family:** Live runs used local `qwen3-8b-8k` (8B quantized via Ollama) because no commercial cloud API keys were provided; frontier models (e.g. GPT-4o, Gemini 2.5 Pro/Flash, Claude) may show different absolute accuracy, false-refusal, and latency trade-offs.",
+        f"- **Model evaluated in this run:** `{model_str}` (`provider={manifest.get('llm_provider', '?')}`, `temperature={manifest.get('llm_temperature', 0)}`); cross-model trade-offs between local quantized 8B (`qwen3-8b-8k`) and cloud API (`deepseek-v4.1-flash`) are summarized in `eval/reports/LOCAL_VS_CLOUD_COMPARISON.md`.",
     ]
 
     report_path = out_dir / "BENCHMARK_REPORT.md"

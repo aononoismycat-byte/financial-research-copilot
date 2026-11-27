@@ -83,5 +83,5 @@ python eval/compare_runs.py \
 - `eval/dataset/` — `build_dataset.py`, frozen `financial_qa_v1.jsonl`
 - `eval/baselines/` — `systems.py` (re-exporting A/B/C from `backend/app/agent/baselines.py`)
 - `eval/results/` — raw per-question JSONL outputs & manifests (`dry_run_*` separated from `live_*`)
-- `eval/reports/` — `BENCHMARK_REPORT.md`, `ANALYSIS.md`, `V1_VS_V2_COMPARISON.md`, `summary.json`, `charts/*.svg`, and archived `v1/` baseline
+- `eval/reports/` — `BENCHMARK_REPORT.md`, `ANALYSIS.md`, `V1_VS_V2_COMPARISON.md`, `LOCAL_VS_CLOUD_COMPARISON.md`, `summary.json`, `charts/*.svg`, archived `v1/` baseline, and `cloud_deepseek/` cloud API report
 - `eval/verify_dataset.py`, `eval/metrics.py`, `eval/plot_results.py`, `eval/generate_report.py`, `eval/compare_runs.py`, `eval/run_benchmark.py`, `eval/judge.py`

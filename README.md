@@ -25,6 +25,7 @@
 | **Overall Accuracy vs Naive RAG** | **96.7% (29/30)** rule correctness on 30 frozen held-out test questions vs **70.0% (21/30)** for single-shot Naive RAG (**+26.7 pp**, local `qwen3-8b-8k`, 0 runtime errors) |
 | **Deterministic Calculation & Grounding** | **100.0% (6/6)** calculation numeric & grounded Python tool accuracy vs **33.3% (2/6)** for Naive RAG; **0.0%** unsupported numeric claim warnings |
 | **Eval-Driven Closed Loop (`v1 → v2`)** | 4 general fixes diagnosed from v1 lifted cross-doc comparison **33.3% → 100.0%**, cut false refusals **20.8% → 4.2%**, raised open-ended LLM-Judge pass rate **41.7% → 58.3%**, and cut mean latency **-26%** (`33.9s → 25.1s`) — [Full v1 vs v2 Diff](eval/reports/V1_VS_V2_COMPARISON.md) |
+| **Cloud API & FinOps Verified** | Cross-model benchmark on cloud **`deepseek-v4.1-flash`** (90 live runs, 0 errors): **100%** calculation & **100%** refusal accuracy, **76.0%** citation precision, **4.50/5** open-ended faithfulness, **22% faster** (`19.6s`) at **\$0.0038/query** (\$3.79 / 1k queries) — [Local vs Cloud Report](eval/reports/LOCAL_VS_CLOUD_COMPARISON.md) |
 | **Engineering & Release Readiness** | **129 automated tests** (`123` default backend pytest + `6` Vitest + `2` opt-in live-LLM tests), **60** PDF-verified benchmark questions (`137` verbatim quotes), multi-stage Docker/Nginx Compose, and GitHub Actions CI |
 
 > **Why I built it this way:** Instead of relying on an unverified chatbot wrapper, probabilistic LLM steps are bounded inside deterministic code guardrails — table-row reconstruction for PDF financial statements, Python-only arithmetic with 3-layer verification (value presence, printed currency, stated-% consistency), non-overridable temporal reflection checks, and a frozen benchmark suite that proves every engineering trade-off with reproducible data.
@@ -276,11 +277,22 @@ Exact deterministic metrics, rule-based metrics, optional LLM-judge scores, and 
 | Optional LLM Judge Pass Rate (`CM`+`RQ`) | 41.7% | **58.3%** | **+16.7 pp** |
 | Mean Latency / Tokens per Question | 33.93s / 11,847 | **25.05s / 10,178** | **-8.89s / -14%** |
 
+##### Cross-Model & FinOps Comparison: Local 8B vs Cloud API (`test30`, identical 30 held-out questions)
+
+Full cloud A/B/C tables & charts: [eval/reports/cloud_deepseek/BENCHMARK_REPORT.md](eval/reports/cloud_deepseek/BENCHMARK_REPORT.md) · Side-by-side diff: [eval/reports/LOCAL_VS_CLOUD_COMPARISON.md](eval/reports/LOCAL_VS_CLOUD_COMPARISON.md) *(API cost computed at DeepSeek peak list rates `$0.30/1M in`, `$1.20/1M out`; off-peak is 50% lower)*.
+
+| Configuration & Model (n=30, 0 errors) | Rule Correct | Calc Acc | Correct Refusal | Cite Hit / Prec | Faithfulness (Judge 1–5) | Mean Latency | Est. API Cost (30q / 1k q) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| **A: Naive RAG** (`deepseek-v4.1-flash`) | 70.0% (21/30) | 33.3% (2/6) | 83.3% (5/6) | 91.7% / 70.8% | 4.08 | **4.90s** | \$0.0309 (**\$1.03 / 1k**) |
+| **B: RAG + Tools** (`deepseek-v4.1-flash`) | 86.7% (26/30) | 83.3% (5/6) | 83.3% (5/6) | 91.7% / 70.5% | **4.50** | 5.81s | \$0.0409 (**\$1.36 / 1k**) |
+| **C: Full Agent** (`deepseek-v4.1-flash`) | 93.3% (28/30) | **100.0% (6/6)** | **100.0% (6/6)** | **95.8% / 76.0%** | **4.50** | 19.56s | \$0.1136 (**\$3.79 / 1k**) |
+| **C: Full Agent** (Local `qwen3-8b-8k`, v2) | **96.7% (29/30)** | **100.0% (6/6)** | 83.3% (5/6) | 91.7% / 61.6% | 3.58 | 25.05s | **\$0.00 (local on-prem)** |
+
 | Exact Quality, Grounding & Safety (v2) | Latency & LLM Call Overhead (v2) |
 |---|---|
 | ![Exact Quality Metrics](eval/reports/charts/exact_quality_metrics.svg) | ![Latency and Calls](eval/reports/charts/latency_and_calls.svg) |
 
-**Key Takeaways:** Deterministic Python tools lift exact calculation accuracy from **33.3% (A)** to **100.0% (C)** (`+66.7 pp`). Adding stateful LangGraph planning, reflection, and bounded retries (`C`) eliminates retrieval misses (**100.0%** any-page hit), achieves **100.0% (6/6)** dual-document comparison citation & rule accuracy, reduces unsupported numeric claims to **0.0%**, and keeps false refusals low (**4.2%** vs B's **20.8%** when single-shot B lacked stateful reflection). See [TEST_REPORT.md](TEST_REPORT.md) and [eval/README.md](eval/README.md) for reproduction commands.
+**Key Takeaways:** Across **both** local 8B and cloud DeepSeek, single-shot Naive RAG stays stuck at **33.3%** calculation accuracy (`70.0%` rule), proving deterministic Python tools and stateful verification are structural wins rather than small-model artifacts. Cloud `deepseek-v4.1-flash` boosts **C** to **100.0%** refusal accuracy, **76.0%** citation precision (+14.4 pp vs 8B), **4.50/5** faithfulness (+0.92), and **-22%** faster latency at only **\$3.79 per 1,000 research queries**, while local `qwen3-8b-8k` offers a **\$0 data-sovereign** on-prem alternative. See [TEST_REPORT.md](TEST_REPORT.md) and [eval/README.md](eval/README.md) for reproduction commands.
 
 ---
 
@@ -288,7 +300,7 @@ Exact deterministic metrics, rule-based metrics, optional LLM-judge scores, and 
 
 - **Text-based PDFs only:** Scanned / image-only PDFs are rejected with an explicit error (OCR is out of scope).
 - **Complex multi-header tables:** `join_table_rows()` and column-header carry handle standard income statements and note tables well, but nested sub-header grids can still challenge smaller LLMs when no nearby narrative percentage triggers consistency checks.
-- **Local 8B model trade-offs & unverified cloud APIs:** All live runs used local `qwen3-8b-8k` (Ollama) because no commercial API keys were configured. On 8B, `full_agent` averages `25.1s` (~2.2× single-shot RAG) and still showed occasional entity/partial-status quirks (`FIN-IE-06` missing partial status; `FIN-CM-07` cautious refusal flag on future target comparison); hosted frontier models (OpenAI/Gemini/DeepSeek) were not tested live.
+- **Model & retrieval trade-offs:** Local 8B averages `25.1s` with lower open-ended faithfulness (`3.58/5` vs `4.50/5` on cloud `deepseek-v4.1-flash`), while cloud `full_agent` remains ~3.4× slower than single-shot cloud RAG (`19.6s` vs `5.8s`, `$3.79` vs `$1.36` per 1k queries) and occasionally under-retrieves both banks on dense guidance comparisons (`FIN-CM-07`). Remote OpenAI embedding endpoints remain unverified locally.
 - **Single-user MVP scope:** No authentication, multi-tenancy, FX conversion, or multi-turn conversation memory (tracked in [ROADMAP.md](ROADMAP.md)).
 
 ---

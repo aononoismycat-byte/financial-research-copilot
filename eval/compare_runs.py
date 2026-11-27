@@ -113,8 +113,15 @@ def compare_runs(
     out_md: Path,
     v1_judge: Path | None = None,
     v2_judge: Path | None = None,
+    title: str = "Evaluation-Driven Iteration Report — v1 (Baseline) vs v2 (Post-Fix)",
+    label1: str = "Before (v1)",
+    label2: str = "After (v2)",
+    price1_in: float | None = None,
+    price1_out: float | None = None,
+    price2_in: float | None = None,
+    price2_out: float | None = None,
 ) -> dict[str, Any]:
-    """Compare v1 vs v2 benchmark outputs and write a reproducible Markdown comparison."""
+    """Compare two benchmark JSONL runs and write a reproducible Markdown comparison."""
     ds = {x["id"]: x for x in _load_jsonl(dataset_path)}
     rows1 = _load_jsonl(v1_results)
     rows2 = _load_jsonl(v2_results)
@@ -127,18 +134,18 @@ def compare_runs(
     q_ids_2 = {r["question_id"] for r in rows2}
     common_qids = sorted(q_ids_1 & q_ids_2)
 
-    agg1 = {s: aggregate_system(sb1[s]) for s in active}
-    agg2 = {s: aggregate_system(sb2[s]) for s in active}
+    agg1 = {s: aggregate_system(sb1[s], price1_in, price1_out) for s in active}
+    agg2 = {s: aggregate_system(sb2[s], price2_in, price2_out) for s in active}
     j1 = _judge_agg(v1_judge, active)
     j2 = _judge_agg(v2_judge, active)
 
     lines: list[str] = [
-        "# Evaluation-Driven Iteration Report — v1 (Baseline) vs v2 (Post-Fix)",
+        f"# {title}",
         "",
         f"> **Dataset:** `{dataset_path.name}` · Common evaluated questions per system: **{len(common_qids)}**  ",
-        f"> **v1 Raw:** `{v1_results.as_posix()}` ({len(rows1)} rows)  ",
-        f"> **v2 Raw:** `{v2_results.as_posix()}` ({len(rows2)} rows)  ",
-        "> **Scoring invariance:** Both v1 and v2 are scored identically by `eval/metrics.py` against frozen ground truth.",
+        f"> **{label1} Raw:** `{v1_results.as_posix()}` ({len(rows1)} rows)  ",
+        f"> **{label2} Raw:** `{v2_results.as_posix()}` ({len(rows2)} rows)  ",
+        "> **Scoring invariance:** Both runs are scored identically by `eval/metrics.py` against frozen ground truth.",
         "",
     ]
 
@@ -150,11 +157,18 @@ def compare_runs(
         r1, r2 = a1["retrieval_metrics"], a2["retrieval_metrics"]
         rb1, rb2 = a1["rule_based_metrics"], a2["rule_based_metrics"]
         p1, p2 = a1["performance_metrics"], a2["performance_metrics"]
+        c1_str = f"${p1['estimated_cost_usd']:.4f}" if p1["estimated_cost_usd"] is not None else "$0.00 (local)"
+        c2_str = f"${p2['estimated_cost_usd']:.4f}" if p2["estimated_cost_usd"] is not None else "$0.00 (local)"
+        c2_per_1k = (
+            f"${(p2['estimated_cost_usd'] / max(a2['count'], 1)) * 1000:.2f} / 1k q"
+            if p2["estimated_cost_usd"] is not None
+            else "$0.00 / 1k q"
+        )
 
         lines += [
-            f"## {SYSTEM_LABELS[s]} — Before (v1) vs After (v2)",
+            f"## {SYSTEM_LABELS[s]} — {label1} vs {label2}",
             "",
-            "| Metric Group | Metric | v1 (Before) | v2 (After) | Delta (v2 − v1) |",
+            f"| Metric Group | Metric | {label1} | {label2} | Delta |",
             "|---|---|---:|---:|---:|",
             f"| Exact | Calculation Answer Numeric Accuracy | {_fmt_rate(e1['calc_answer_numeric_accuracy'])} | {_fmt_rate(e2['calc_answer_numeric_accuracy'])} | {_fmt_pp(e1['calc_answer_numeric_accuracy'], e2['calc_answer_numeric_accuracy'])} |",
             f"| Exact | Grounded Python Tool Accuracy | {_fmt_rate(e1['calc_tool_grounded_accuracy'])} | {_fmt_rate(e2['calc_tool_grounded_accuracy'])} | {_fmt_pp(e1['calc_tool_grounded_accuracy'], e2['calc_tool_grounded_accuracy'])} |",
@@ -172,6 +186,7 @@ def compare_runs(
             f"| System | Mean Latency (s) | {_fmt_num(p1['latency_mean_s'], 's')} | {_fmt_num(p2['latency_mean_s'], 's')} | {_fmt_num_delta(p1['latency_mean_s'], p2['latency_mean_s'], 's')} |",
             f"| System | Median Latency p50 (s) | {_fmt_num(p1['latency_p50_s'], 's')} | {_fmt_num(p2['latency_p50_s'], 's')} | {_fmt_num_delta(p1['latency_p50_s'], p2['latency_p50_s'], 's')} |",
             f"| System | Mean LLM Calls / Tokens per Q | {_fmt_num(p1['llm_calls_mean'])} / {int(p1['total_tokens_mean'] or 0):,} | {_fmt_num(p2['llm_calls_mean'])} / {int(p2['total_tokens_mean'] or 0):,} | {_fmt_num_delta(p1['llm_calls_mean'], p2['llm_calls_mean'])} / {_fmt_num_delta(p1['total_tokens_mean'], p2['total_tokens_mean'], '', 0)} |",
+            f"| System | Estimated API Cost (total / per 1k Q) | {c1_str} | {c2_str} ({c2_per_1k}) | — |",
             f"| System | Error Rate | {_fmt_rate(p1['error_rate'])} | {_fmt_rate(p2['error_rate'])} | {_fmt_pp(p1['error_rate'], p2['error_rate'])} |",
             "",
         ]
@@ -180,7 +195,7 @@ def compare_runs(
         lines += [
             f"### {SYSTEM_LABELS[s]} — Category Correctness & Failure Modes",
             "",
-            "| Category | v1 Rule Correct | v2 Rule Correct | Delta | v1 Cite Hit | v2 Cite Hit |",
+            f"| Category | {label1} Rule | {label2} Rule | Delta | {label1} Cite Hit | {label2} Cite Hit |",
             "|---|---:|---:|---:|---:|---:|",
         ]
         for cat in ("factual_extraction", "financial_calculation", "cross_document_comparison", "risk_qualitative", "insufficient_evidence"):
@@ -199,7 +214,7 @@ def compare_runs(
         all_tags = sorted(set(a1["error_taxonomy"]) | set(a2["error_taxonomy"]))
         if all_tags:
             lines += [
-                "| Failure Mode Tag | v1 Count | v2 Count | Delta |",
+                f"| Failure Mode Tag | {label1} | {label2} | Delta |",
                 "|---|---:|---:|---:|",
             ]
             for tag in all_tags:
@@ -214,7 +229,7 @@ def compare_runs(
         lines += [
             "## Optional LLM-as-a-Judge Comparison (Open-Ended Categories, Exploratory Only)",
             "",
-            "| System | v1 Pass Rate (F / C / G) | v2 Pass Rate (F / C / G) | Delta Pass Rate |",
+            f"| System | {label1} Pass Rate (F / C / G) | {label2} Pass Rate (F / C / G) | Delta Pass Rate |",
             "|---|---|---|---|",
         ]
         for s in active:
@@ -263,12 +278,19 @@ def compare_runs(
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="Compare two benchmark JSONL runs (v1 vs v2).")
+    ap = argparse.ArgumentParser(description="Compare two benchmark JSONL runs (e.g. v1 vs v2 or local vs cloud).")
     ap.add_argument("--dataset", default=str(REPO / "eval" / "dataset" / "financial_qa_v1.jsonl"))
     ap.add_argument("--v1-results", required=True)
     ap.add_argument("--v2-results", required=True)
     ap.add_argument("--v1-judge", default=None)
     ap.add_argument("--v2-judge", default=None)
+    ap.add_argument("--title", default="Evaluation-Driven Iteration Report — v1 (Baseline) vs v2 (Post-Fix)")
+    ap.add_argument("--label1", default="Before (v1)")
+    ap.add_argument("--label2", default="After (v2)")
+    ap.add_argument("--price1-in", type=float, default=None)
+    ap.add_argument("--price1-out", type=float, default=None)
+    ap.add_argument("--price2-in", type=float, default=None)
+    ap.add_argument("--price2-out", type=float, default=None)
     ap.add_argument("--out", default=str(REPO / "eval" / "reports" / "V1_VS_V2_COMPARISON.md"))
     args = ap.parse_args()
     compare_runs(
@@ -278,6 +300,13 @@ def main() -> int:
         Path(args.out),
         Path(args.v1_judge) if args.v1_judge else None,
         Path(args.v2_judge) if args.v2_judge else None,
+        title=args.title,
+        label1=args.label1,
+        label2=args.label2,
+        price1_in=args.price1_in,
+        price1_out=args.price1_out,
+        price2_in=args.price2_in,
+        price2_out=args.price2_out,
     )
     return 0
 

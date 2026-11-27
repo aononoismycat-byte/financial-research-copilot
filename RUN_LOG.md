@@ -79,3 +79,11 @@ Chronological record of the build (2026-11-23, Windows 11 laptop, i5-13500HX, 16
   - **#21 (`* 100` formula scaling constant flagged in `unverified_numbers`):** Updated regex to strip trailing punctuation and skip literal `100` when syntactically a percentage scaling constant (`* 100` / `× 100` / `100%`).
   - **#22 (Forward guidance confused for future realised periods):** Added `detect_future_realised_years()` and `missing_quarters()` hard gaps in `reflect` / `_compose` + `REFLECT_SYSTEM` / `ANSWER_SYSTEM` guidance (`FIN-IE-04` Q1 2026 fixed while keeping 2026 target/guidance asks allowed).
 - Re-ran the exact same 30 held-out `test` questions (`live_qwen3_test30_v2`, 90 live runs + 36 judge runs on `qwen3-8b-8k`, 0 errors/timeouts): `full_agent` rule correctness improved **83.3% → 96.7%** (+13.3 pp), cross-document comparisons **33.3% → 100.0%** (+66.7 pp), false refusals **20.8% → 4.2%** (-16.7 pp), unsupported numeric claims **25.0% → 0.0%**, LLM Judge pass rate **41.7% → 58.3%**, and mean latency **33.93s → 25.05s**. Full diff saved to `eval/reports/V1_VS_V2_COMPARISON.md`.
+
+## 7. Cloud API FinOps Verification & Demo Polish (`2026-11-27`)
+- Upgraded `README.md` with first-screen badges & verified highlights, added bilingual `README_CN.md`, and recorded a real 22.6s 8-frame live SSE Demo GIF (`docs/screenshots/demo-s5-retry.gif`, 854 KB) capturing the HSBC S5 self-correction flow end-to-end.
+- Executed full controlled A/B/C cloud benchmark against an OpenAI-compatible cloud API (`deepseek-v4.1-flash`, exact same 30 held-out `test` questions, 90 live runs + 36 judge runs, **0 errors / 0 timeouts**, API key passed via transient process env var only and never written to disk):
+  - **A (`naive_rag`)**: `70.0%` rule, `33.3%` calc, `4.90s` mean, `85,404` tok (`$0.0309` peak / `$1.03` per 1k queries).
+  - **B (`rag_tools`)**: `86.7%` rule, `83.3%` calc, `0.0%` false refusal, `5.81s` mean, `113,348` tok (`$0.0409` peak / `$1.36` per 1k queries).
+  - **C (`full_agent`)**: `93.3%` rule, `100.0%` calc, `100.0%` refusal, `76.0%` citation precision, `4.50/5` Judge faithfulness, `19.56s` mean, `318,916` tok (`$0.1136` peak / `$3.79` per 1k queries).
+- Extended `eval/compare_runs.py` with custom labels and per-1M pricing flags, generating `eval/reports/cloud_deepseek/` and `eval/reports/LOCAL_VS_CLOUD_COMPARISON.md`.
